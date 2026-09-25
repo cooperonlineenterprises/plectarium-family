@@ -1,7 +1,7 @@
 {
   "authority": "generated_non_authoritative_point_in_time",
-  "generated_at": "2026-09-25T19:19:50.608378+00:00",
-  "generation_id": "64cad212301df0e080cd99ec659b183b",
+  "generated_at": "2026-09-25T20:43:46.246439+00:00",
+  "generation_id": "88768b15a4c8adb6ed322aed2df708a2",
   "generator_version": "1.0.0",
   "limitations": [
     "Fingerprint proves declared byte identity, not correctness or authority.",
@@ -50,6 +50,7 @@
     ".agent/evidence/EVD-0019-eupora-registration-cleanup.md",
     ".agent/evidence/EVD-0020-gnomia-registration-reconciliation.md",
     ".agent/evidence/EVD-0021-gnomia-rename-closeout.md",
+    ".agent/evidence/EVD-0022-gnomia-foundation-navigation.md",
     ".agent/evidence/README.md",
     ".agent/extensions/README.md",
     ".agent/extensions/registry.json",
@@ -92,6 +93,7 @@
     ".agent/tasks/TASK-0010-gnomia-local-rename.md",
     ".agent/tasks/TASK-0011-eupora-registration-cleanup.md",
     ".agent/tasks/TASK-0012-gnomia-rename-closeout.md",
+    ".agent/tasks/TASK-0013-gnomia-foundation-navigation.md",
     ".agent/templates/artifact.json",
     ".agent/templates/checkpoint.md",
     ".agent/templates/decision.md",
@@ -436,5 +438,5 @@
     "standalone-capability-family-packet-v1/spec/terminology.md"
   ],
   "schema_version": "harness.generated-manifest.v1",
-  "source_fingerprint": "3da41ee9524e14ffc3c07292bb77b791dd7f2b857a7ee674699994e5be0a03c3"
+  "source_fingerprint": "14bb0ef4b875b5dd1a844be1599566c56e560d250ca5bed65613fa7e76ce1f02"
 }

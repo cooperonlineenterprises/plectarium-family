@@ -39,7 +39,9 @@ Deliberative Decision Model/DDM remains descriptive and historical source
 terminology, not an acronym expansion of Gnomia. The imported reference
 architecture, contracts, numerical kernels, examples, and tests remain
 unpromoted design material; there is no complete operational or qualified
-engine and no Git checkout at this project home.
+engine. Its independently owned [Git foundation](../../gnomia/repo/README.md)
+now lives at `projects/gnomia/repo/`; the project home remains non-Git.
+Repository presence does not advance implementation or qualification status.
 
 This note sits alongside the [Eupora identity](EUPORA_IDENTITY.md) and follows
 the [family naming convention](standalone-capability-family-packet-v1/spec/canonical-character-identities.md).

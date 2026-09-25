@@ -60,7 +60,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/context.json",
-      "sha256": "c5a71c67edbd7d981ec10d0868b88d831939e16d3713c23b50f126938814b6ae"
+      "sha256": "4c874fcccfb21690b03aa10e7572dd94955c1631ac1e889caf7e896438317962"
     },
     {
       "layer": "agent_harness",
@@ -214,6 +214,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0022-gnomia-foundation-navigation.md",
+      "sha256": "4d2cb6b16d2784b282c864e9681c5ef2557c1dee9c8b5b5ae49abeb3fe9af9d5"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/evidence/README.md",
       "sha256": "68138e16a1146373c40e760402e3da10f90969c38f2bd6371cf72bbeaa25439a"
     },
@@ -355,7 +360,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "b7e1e75b8977a88c06c79f06112f4d4f5e3a6f749269e7cd7fa68959253e7218"
+      "sha256": "97e7ae93cbfb6ab00588c096af42a3d8c08d64e0a60ebcf15357b2be8d4687a4"
     },
     {
       "layer": "agent_harness",
@@ -421,6 +426,11 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0012-gnomia-rename-closeout.md",
       "sha256": "32176e21be125045f48d2441716d866f8bcd22f10b0c26b076c803d3de9d6eab"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0013-gnomia-foundation-navigation.md",
+      "sha256": "76ed68d257fa60263798fab7c8d400d0f7dd6ca2691a4123a7084ffa1d9d0a4a"
     },
     {
       "layer": "agent_harness",
@@ -545,7 +555,7 @@
     {
       "layer": "project_source",
       "path": "GNOMIA_IDENTITY.md",
-      "sha256": "ddb77bc113176a111ccf4e1f437e157838e45d86676d3beb48d3fb8c311d0b70"
+      "sha256": "99a9f04ee004369976cb33a385da6193accb83523bcd1871e85757c7dace2d77"
     },
     {
       "layer": "project_source",
@@ -2133,10 +2143,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-09-25T19:19:50.608378+00:00",
-  "generation_id": "64cad212301df0e080cd99ec659b183b",
+  "generated_on": "2026-09-25T20:43:46.246439+00:00",
+  "generation_id": "88768b15a4c8adb6ed322aed2df708a2",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "3da41ee9524e14ffc3c07292bb77b791dd7f2b857a7ee674699994e5be0a03c3"
+  "source_fingerprint": "14bb0ef4b875b5dd1a844be1599566c56e560d250ca5bed65613fa7e76ce1f02"
 }

@@ -18,14 +18,15 @@
     "EVD-0019",
     "EVD-0018",
     "EVD-0020",
-    "EVD-0021"
+    "EVD-0021",
+    "EVD-0022"
   ],
   "blocked_by": [],
   "pending_gates": [],
-  "next_action": "Verify the current one-commit closeout receipts and post-commit status in Gnomia RENAME_CLOSEOUT.md, then stop. Next product work requires a fresh task under the corrected Gnomia saved project. No push, publication, implementation-repository initialization, or product work during closeout.",
+  "next_action": "Consult Gnomia owner records for its design-stage foundation and next deterministic-case plan. This family factual navigation update is local only; no family push or packet promotion is authorized.",
   "external_effects_authorized": false,
   "external_effect_scope": "none",
-  "external_effects_observed": "Gnomia local rename, identity and saved-project registration are verified. Reviewed local commit source is complete; exact local commit and post-commit status are recorded separately in Gnomia RENAME_CLOSEOUT.md. Earlier Eupora commits remain intact. No remote effect.",
+  "external_effects_observed": "TASK-0013 reconciles the Gnomia foundation route and prepares one local family commit. Its exact commit receipt is outside this repository in Gnomia FOUNDATION_CLOSEOUT.md. No family remote effect.",
   "limitations": [
     "packet_validator_requires_an_explicit_local_interpreter_with_PyYAML_and_jsonschema",
     "checkpoint_commit_cannot_attest_its_own_push_and_final_equality_is_direct_handoff_evidence",
