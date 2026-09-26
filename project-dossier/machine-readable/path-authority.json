@@ -253,7 +253,8 @@
       "generated": false,
       "information_state": "evidence",
       "path": "project-dossier/validation/README.md"
-    }
+    },
+    {"artifact_id":"HIS-0002","authority":"historical_observation_only","generated":false,"information_state":"historical","path":"project-dossier/history/family-baseline-2026-09-01.md"}
   ],
   "permission_grant": false,
   "project_slug": "plectarium-family",

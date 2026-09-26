@@ -64,21 +64,11 @@
   "current_task_constraints": {
     "active_task": "none",
     "current_decision": "DEC-0006",
-    "current_evidence": [
-      "EVD-0017",
-      "EVD-0019",
-      "EVD-0018",
-      "EVD-0020",
-      "EVD-0021",
-      "EVD-0022"
-    ],
-    "current_review": "REV-0009",
-    "current_checkpoint": "archive:migration-2026-09-15/relocation-manifest.json",
-    "implementation": "Accepted Eupora and Gnomia design-stage identities remain unchanged. Gnomia now owns a Git-backed reference foundation; TASK-0013 corrects only the stale no-checkout assertion. No engine or normative packet promotion.",
+    "implementation": "Documentation-only reconciliation; family packet, accepted identities and normative membership remain unchanged.",
     "dependency_installation": "prohibited",
     "product_execution": "prohibited",
-    "generated_integrity": "refresh_only_after_all_source_and_packet_edits_complete",
-    "external_effects": "The current Gnomia foundation request permits one narrow local family reconciliation commit under TASK-0013. No family push, remote change, or packet promotion. Prior rename/publication authority is historical, not reusable."
+    "generated_integrity": "designated_harness_refresh_after_source_freeze",
+    "external_effects": "Current portfolio continuation includes a scoped local checkpoint; no push or remote effect."
   },
   "known_runtime_context": {
     "harness_runtime": "python3_version_3.11_or_newer_standard_library_only",

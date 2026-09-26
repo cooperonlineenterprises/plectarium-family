@@ -60,7 +60,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/context.json",
-      "sha256": "4c874fcccfb21690b03aa10e7572dd94955c1631ac1e889caf7e896438317962"
+      "sha256": "f3bca1e8d70f5f5afdcc3ca0e3519374e0b711becb9b8e1251a9b772f2ef974b"
     },
     {
       "layer": "agent_harness",
@@ -219,6 +219,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0023-current-routing-reconciliation.md",
+      "sha256": "5f40f7bb6df369777ebfa55aa4eb2a10cfef2ac429c05cbfc87fe008d2d14dfc"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/evidence/README.md",
       "sha256": "68138e16a1146373c40e760402e3da10f90969c38f2bd6371cf72bbeaa25439a"
     },
@@ -314,6 +319,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/reviews/REV-0010-current-routing-reconciliation.md",
+      "sha256": "be034e5fc9bd3514dc4bc98af60d558fa9810b79ff7b41754dd4117f57a937f5"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/schema.json",
       "sha256": "941af3249b23df0409e064a89fa1e540efe7c8323ed9500da86bbc3dc03e4ed8"
     },
@@ -355,12 +365,12 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/RESUME.md",
-      "sha256": "1cd8b1f683eb1ea7d4d1fc285bcba1e6055c1c4acc3ca4b99d37fce5ef36d4c1"
+      "sha256": "77a01e961a6819bfa4b41ac577006262be79e4a34149e35f69813cdca553d27e"
     },
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "97e7ae93cbfb6ab00588c096af42a3d8c08d64e0a60ebcf15357b2be8d4687a4"
+      "sha256": "ce381ef95d5b472ed0a688d9277e27cf677ae0f68571d37bd3d64b6ae37756c9"
     },
     {
       "layer": "agent_harness",
@@ -431,6 +441,11 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0013-gnomia-foundation-navigation.md",
       "sha256": "76ed68d257fa60263798fab7c8d400d0f7dd6ca2691a4123a7084ffa1d9d0a4a"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0014-current-routing-reconciliation.md",
+      "sha256": "e32ac3e2c528f323d2ba8f490785b2f560fe12533bba899bf022840d87df3ca8"
     },
     {
       "layer": "agent_harness",
@@ -585,7 +600,7 @@
     {
       "layer": "project_dossier",
       "path": "project-dossier/ARTIFACT_CATALOG.json",
-      "sha256": "232c22d20896206f63785d8049052f720e7a17dc4fd8359a07f4a9ace31d1b1f"
+      "sha256": "e95397d08ae5bab8efa56110eb410fea9b3e95bf56be64a866db962b3208f0ba"
     },
     {
       "layer": "project_dossier",
@@ -715,7 +730,7 @@
     {
       "layer": "project_dossier",
       "path": "project-dossier/current-state/README.md",
-      "sha256": "3b5c8157648d414e98b34b32f3aca83ef0b26c64b946c8d755abe41ff8250419"
+      "sha256": "3f55886e690aab411289f3dbe7787e79bc967ad2394a4c17e3199972a86b87c3"
     },
     {
       "layer": "project_dossier",
@@ -739,6 +754,11 @@
     },
     {
       "layer": "project_dossier",
+      "path": "project-dossier/history/family-baseline-2026-09-01.md",
+      "sha256": "3b5c8157648d414e98b34b32f3aca83ef0b26c64b946c8d755abe41ff8250419"
+    },
+    {
+      "layer": "project_dossier",
       "path": "project-dossier/machine-readable/evidence-index.json",
       "sha256": "48c9f918d81fc707e63299c80418bb3d9fc85698d65b8dff44ca12e756f6dde6"
     },
@@ -750,7 +770,7 @@
     {
       "layer": "project_dossier",
       "path": "project-dossier/machine-readable/path-authority.json",
-      "sha256": "8080c2e6e1722c0e9a5dd2d372868d3ba818743a60589d7009306149ef2b1ffb"
+      "sha256": "0a03d6aff07e9a99fef20976eb7c67eb95bef3f3c22413ac3b7adf7a14c55a82"
     },
     {
       "layer": "project_dossier",
@@ -785,7 +805,7 @@
     {
       "layer": "project_dossier",
       "path": "project-dossier/plans/README.md",
-      "sha256": "23b99172699bccb4136e1b9be006c7da6aa1fea0b20e69356df78836946e75e4"
+      "sha256": "bd88a80db330434f82f2ff0c4b6787f9c5c3200e4b245144c97b15ea7e9d1934"
     },
     {
       "layer": "project_dossier",
@@ -2143,10 +2163,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-09-25T20:43:46.246439+00:00",
-  "generation_id": "88768b15a4c8adb6ed322aed2df708a2",
+  "generated_on": "2026-09-26T02:08:55.726774+00:00",
+  "generation_id": "7ec3549cb696d71e8b92c6fd3b95f7c5",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "14bb0ef4b875b5dd1a844be1599566c56e560d250ca5bed65613fa7e76ce1f02"
+  "source_fingerprint": "7a7795b7de1396c35f5214de056ab061e1007cee910eb2970cc2ac050208cbb3"
 }

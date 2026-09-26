@@ -14,28 +14,17 @@
     "DEC-0006"
   ],
   "fresh_evidence": [
-    "EVD-0017",
-    "EVD-0019",
-    "EVD-0018",
-    "EVD-0020",
-    "EVD-0021",
-    "EVD-0022"
+    "EVD-0023"
   ],
   "blocked_by": [],
   "pending_gates": [],
-  "next_action": "Consult Gnomia owner records for its design-stage foundation and next deterministic-case plan. This family factual navigation update is local only; no family push or packet promotion is authorized.",
+  "next_action": "Family routing reconciliation is complete. Follow owning product records; any family contract change needs its own accepted task. No push.",
   "external_effects_authorized": false,
   "external_effect_scope": "none",
-  "external_effects_observed": "TASK-0013 reconciles the Gnomia foundation route and prepares one local family commit. Its exact commit receipt is outside this repository in Gnomia FOUNDATION_CLOSEOUT.md. No family remote effect.",
+  "external_effects_observed": "TASK-0014 updates local routing documentation only; a scoped local commit follows validation. No family remote effect.",
   "limitations": [
-    "packet_validator_requires_an_explicit_local_interpreter_with_PyYAML_and_jsonschema",
-    "checkpoint_commit_cannot_attest_its_own_push_and_final_equality_is_direct_handoff_evidence",
-    "closure_commit_cannot_attest_its_own_push_and_final_equality_is_direct_handoff_evidence",
-    "structural_foundation_does_not_establish_product_readiness",
-    "rename_review_was_self_review",
-    "existing_rename_task_cwds_are_stale_future_implementation_requires_new_task_in_updated_eupora_project",
-    "existing_gnomia_task_cwds_are_stale_next_product_work_requires_fresh_task_in_corrected_project",
-    "gnomia_rename_review_was_self_review",
-    "post_commit_status_must_be_verified_in_gnomia_non_git_closeout_receipt"
+    "Structural integrity does not establish product readiness.",
+    "Local tracking refs do not establish live remote equality.",
+    "Current child product work remains independently owned."
   ]
 }

@@ -1,17 +1,14 @@
-# Dependency-Aware Plan
+# Family work routing
 
 Planning material does not authorize work or external actions.
 
-`PLAN-0001` in `../machine-readable/plan.json` records the completed local
-foundation sequence. `PLAN-0002` records the completed bounded publication
-sequence and links `TASK-0002`, current findings, and remote gates.
+The foundation, historical publication and migration sequences are complete.
+Their plans and task records remain historical evidence; they are not a queue
+of publication commands to repeat. Current family work is named only by
+`.agent/state/current.json` and its linked tasks.
 
-Current sequence:
-
-1. retain the completed local adoption, validation, integrity, and review
-   evidence from `TASK-0001`;
-2. inspect exact Git boundaries, staged content, and GitHub target;
-3. execute the consumable private foundation and closure publication sequence;
-4. verify equality, clean state, evidence, and handoff.
-
-This plan records sequence and gates; it does not grant external authority.
+TASK-0014 reconciles stale current-state projections while preserving the
+original ten-member packet and all prior decisions and evidence. Future family
+contract promotion or a new consumer pin needs a separate accepted family
+change with conformance evidence. Independently owned product tasks continue
+in their capability and suite repositories.
