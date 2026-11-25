@@ -6,7 +6,7 @@ narrow interoperability contracts, capability generation seeds, conformance
 fixtures, and family release records. It contains no capability engine and no
 Plectarium control-plane implementation.
 
-Plectarium is the suite brand and is part of the Octon ecosystem. These remain
+Plectarium is a suite of specialist tools in the Octon ecosystem. These remain
 separate concerns:
 
 | Concern | Authority home |
@@ -30,11 +30,15 @@ separate concerns:
 - [`project-dossier/`](project-dossier/README.md) separates intended state,
   dated observations, conformance, plans, provenance, validation, and handoff.
 
+## Ecosystem specialist identities
+
+**Bozzetta · Generative Design Intelligence** helps creators design and refine interactive websites and browser games. Its owner runs a standalone pilot. Read the [Bozzetta identity](BOZZETTA_IDENTITY.md) and [specialist vocabulary decision](.agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md).
+
 ## Accepted design-stage identities
 
-[Eupora](EUPORA_IDENTITY.md), pronounced yoo-POR-uh, is the accepted identity
+[Eupora · Explore possible approaches](EUPORA_IDENTITY.md), pronounced yoo-POR-uh, is the accepted identity
 of the Option Space Model design-stage project: “Eupora develops the possibilities.”
-[Gnomia](GNOMIA_IDENTITY.md), pronounced NOH-mee-uh, is the accepted identity
+[Gnomia · Weigh options against your priorities](GNOMIA_IDENTITY.md), pronounced NOH-mee-uh, is the accepted identity
 of the Deliberative Decision Model design-stage project. The supporting
 pairing is “Eupora develops the possibilities. Gnomia discerns what they justify.”
 These local identity notes create no implementation, generation seed,

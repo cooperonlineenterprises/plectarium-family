@@ -1,7 +1,7 @@
 {
   "schema_version": "harness.current-state.v1",
   "project_slug": "plectarium-family",
-  "updated_at": "2026-09-25",
+  "updated_at": "2026-11-25",
   "authority": "Compact operational view derived from authoritative task, decision, and evidence records. This file does not grant permission.",
   "adoption_status": "adopted_local_foundation",
   "active_tasks": [],
@@ -11,14 +11,16 @@
     "DEC-0003",
     "DEC-0004",
     "DEC-0005",
-    "DEC-0006"
+    "DEC-0006",
+    "DEC-0011"
   ],
   "fresh_evidence": [
-    "EVD-0023"
+    "EVD-0023",
+    "EVD-0027"
   ],
   "blocked_by": [],
   "pending_gates": [],
-  "next_action": "Family routing reconciliation is complete. Follow owning product records; any family contract change needs its own accepted task. No push.",
+  "next_action": "Use DEC-0011 and BOZZETTA_IDENTITY.md for proposed ecosystem discovery. Formal admission requires a separate family decision. Family routing reconciliation is complete. Follow owning product records; any family contract change needs its own accepted task. No push.",
   "external_effects_authorized": false,
   "external_effect_scope": "none",
   "external_effects_observed": "TASK-0014 updates local routing documentation only; a scoped local commit follows validation. No family remote effect.",

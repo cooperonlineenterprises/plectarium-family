@@ -1,7 +1,7 @@
 {
   "authority": "generated_non_authoritative_point_in_time",
-  "generated_at": "2026-09-26T02:08:55.726774+00:00",
-  "generation_id": "7ec3549cb696d71e8b92c6fd3b95f7c5",
+  "generated_at": "2026-11-25T15:20:16.365994+00:00",
+  "generation_id": "dbead80168c99da08b66420f646f9b2a",
   "generator_version": "1.0.0",
   "limitations": [
     "Fingerprint proves declared byte identity, not correctness or authority.",
@@ -26,6 +26,7 @@
     ".agent/decisions/DEC-0004-checkpoint-lock-erratum.md",
     ".agent/decisions/DEC-0005-eupora-local-identity.md",
     ".agent/decisions/DEC-0006-gnomia-local-identity.md",
+    ".agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md",
     ".agent/decisions/README.md",
     ".agent/events/README.md",
     ".agent/events/events.jsonl",
@@ -52,6 +53,7 @@
     ".agent/evidence/EVD-0021-gnomia-rename-closeout.md",
     ".agent/evidence/EVD-0022-gnomia-foundation-navigation.md",
     ".agent/evidence/EVD-0023-current-routing-reconciliation.md",
+    ".agent/evidence/EVD-0027-bozzetta-and-specialist-vocabulary.md",
     ".agent/evidence/README.md",
     ".agent/extensions/README.md",
     ".agent/extensions/registry.json",
@@ -97,6 +99,7 @@
     ".agent/tasks/TASK-0012-gnomia-rename-closeout.md",
     ".agent/tasks/TASK-0013-gnomia-foundation-navigation.md",
     ".agent/tasks/TASK-0014-current-routing-reconciliation.md",
+    ".agent/tasks/TASK-0018-bozzetta-and-specialist-vocabulary.md",
     ".agent/templates/artifact.json",
     ".agent/templates/checkpoint.md",
     ".agent/templates/decision.md",
@@ -120,6 +123,7 @@
     ".gitignore",
     ".project-blueprint-origin.json",
     "AGENTS.md",
+    "BOZZETTA_IDENTITY.md",
     "EUPORA_IDENTITY.md",
     "GNOMIA_IDENTITY.md",
     "README.md",
@@ -442,5 +446,5 @@
     "standalone-capability-family-packet-v1/spec/terminology.md"
   ],
   "schema_version": "harness.generated-manifest.v1",
-  "source_fingerprint": "7a7795b7de1396c35f5214de056ab061e1007cee910eb2970cc2ac050208cbb3"
+  "source_fingerprint": "a197732c538f7c882627d906a0d386f1398a5814cb49e44e56da0ff28eaab8a6"
 }

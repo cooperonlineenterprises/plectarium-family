@@ -94,6 +94,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md",
+      "sha256": "9765f467dfecda7044a9194c7360e1082c5bc045b8030c6c8049ffc6b00d39a8"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/decisions/README.md",
       "sha256": "321f2910e7e6256e00dad950baf69484dc8b777249d62e5f8f0aa84ac018e1c2"
     },
@@ -221,6 +226,11 @@
       "layer": "agent_harness",
       "path": ".agent/evidence/EVD-0023-current-routing-reconciliation.md",
       "sha256": "5f40f7bb6df369777ebfa55aa4eb2a10cfef2ac429c05cbfc87fe008d2d14dfc"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0027-bozzetta-and-specialist-vocabulary.md",
+      "sha256": "0582859bb3cfadd4b29bd86cb611808497b59438ca3696332b6738bc7d73709b"
     },
     {
       "layer": "agent_harness",
@@ -370,7 +380,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "ce381ef95d5b472ed0a688d9277e27cf677ae0f68571d37bd3d64b6ae37756c9"
+      "sha256": "d13dafb0f79735d7d56b01145fb2d798ec0b8f9cda2b3feef5ca754634a5e2d9"
     },
     {
       "layer": "agent_harness",
@@ -446,6 +456,11 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0014-current-routing-reconciliation.md",
       "sha256": "e32ac3e2c528f323d2ba8f490785b2f560fe12533bba899bf022840d87df3ca8"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0018-bozzetta-and-specialist-vocabulary.md",
+      "sha256": "172b50e444a43a3329f92731f13493511c8277fdd420c8fab826e5b6696f3d12"
     },
     {
       "layer": "agent_harness",
@@ -564,6 +579,11 @@
     },
     {
       "layer": "project_source",
+      "path": "BOZZETTA_IDENTITY.md",
+      "sha256": "7518230561793eb1e181107f65f4033498b925868fbb20b2dc69df956bc19ffd"
+    },
+    {
+      "layer": "project_source",
       "path": "EUPORA_IDENTITY.md",
       "sha256": "897831f662569a2c9fda4b4789474ceb5d3e3c0d73375ed2cca8850c0184a90f"
     },
@@ -575,7 +595,7 @@
     {
       "layer": "project_source",
       "path": "README.md",
-      "sha256": "6ce86448abb6dab1a3b466c87ac0faa8a47735bd643ed629ca016b6bf3a56b9c"
+      "sha256": "55a90cf3dc429fd9094750d9e4823de15c593db6b73f6f296766e35db0cd9661"
     },
     {
       "layer": "project_source",
@@ -2163,10 +2183,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-09-26T02:08:55.726774+00:00",
-  "generation_id": "7ec3549cb696d71e8b92c6fd3b95f7c5",
+  "generated_on": "2026-11-25T15:20:16.365994+00:00",
+  "generation_id": "dbead80168c99da08b66420f646f9b2a",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "7a7795b7de1396c35f5214de056ab061e1007cee910eb2970cc2ac050208cbb3"
+  "source_fingerprint": "a197732c538f7c882627d906a0d386f1398a5814cb49e44e56da0ff28eaab8a6"
 }
