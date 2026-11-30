@@ -27,6 +27,7 @@ Do **not** run open-ended opportunity hunts during normal feature or bugfix task
 1. **Standing design rules (during normal implementation):**
    - Apply the techniques above *only* to new code or code already inside the active task's permitted surface.
    - Prefer the lightest language-native construct. Never add a state-machine or modeling library (such as XState) for simple two-state toggles, trivial loading flags, or linear helpers.
+   - Keep wire and contract boundaries explicit: in Python, `(str, Enum)` / `StrEnum` subclasses preserve string equality internally, but strict contract validators checking `type(value) is str` will reject enum instances—emit plain `.value` strings when populating serialized or JSON contract payloads.
    - Keep diffs bounded to the active task; note out-of-scope structural smells briefly rather than refactoring them inline.
 
 2. **Dedicated bounded review / audit passes (pre-merge or periodic sweeps):**
