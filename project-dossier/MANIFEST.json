@@ -5,7 +5,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/START_HERE.md",
-      "sha256": "3ec009535912df34e38fe14f33fcf03427fdf25b68a7ca9fb95c9314bf157050"
+      "sha256": "649799cad1a5b47306d2fa7c2328b514eab67c7ef7a0696d8b8268fe17ea20df"
     },
     {
       "layer": "agent_harness",
@@ -60,7 +60,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/context.json",
-      "sha256": "f3bca1e8d70f5f5afdcc3ca0e3519374e0b711becb9b8e1251a9b772f2ef974b"
+      "sha256": "7a52a1d352826c47ea44cdd36ee9eff956dc39efa205a6cb68732330144efd76"
     },
     {
       "layer": "agent_harness",
@@ -94,8 +94,33 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0007-contract-evolution-and-evidence-gates.md",
+      "sha256": "2be5112618ee4e51d1608d89eb437f05990a6538b17f931d8ec26af2698a4deb"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0008-independent-interfaces-and-language-policy.md",
+      "sha256": "48e7020bd4fd68de4f1eeaa63445d46ef670977cc8e6214cf7c25d7a002ecf88"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0009-trust-production-and-licensing-gates.md",
+      "sha256": "0849d9585082b785a920bb89de5f1c0870d06cd0a1b4216ad09a4381a4ef690d"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0010-reuse-boundary-guidance.md",
+      "sha256": "9d01fde48103b2cb3ee2c1e7bd4495aa10b1f4d60c1957f741d2ef51d847bb5c"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md",
       "sha256": "9765f467dfecda7044a9194c7360e1082c5bc045b8030c6c8049ffc6b00d39a8"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0012-explicit-modeling-and-review-guidance.md",
+      "sha256": "267aa907889219626703a666ec8f0e045de573034587b7b9436b14b417f50965"
     },
     {
       "layer": "agent_harness",
@@ -229,6 +254,21 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0024-architecture-decision-pass.md",
+      "sha256": "4366e7b0bb5c248cb5a1c2dc6ad7302c60fd7dcb778d0fc8735cdbee17b9aef1"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0025-architecture-verification.md",
+      "sha256": "d03080f7a6564dc8ffab89c167d332bb1f316582ba80d783c1b892ffe6c31e6c"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0026-reuse-guidance-adoption.md",
+      "sha256": "8cdf661918887156630e377e9b9526c3cc3ffb4a72c72abcbbff26ddf119389e"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/evidence/EVD-0027-bozzetta-and-specialist-vocabulary.md",
       "sha256": "0582859bb3cfadd4b29bd86cb611808497b59438ca3696332b6738bc7d73709b"
     },
@@ -334,6 +374,21 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/reviews/REV-0011-architecture-decision-pass.md",
+      "sha256": "3a3e7557f81edf9fbc9fd85b2c2d34b11ed52ed5ab892a395879820c9fe2bc29"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/reviews/REV-0012-architecture-verification.md",
+      "sha256": "06b9b2b4a35ffe4d8631e2d4fdf4a7b6001ea3680bed56e33cae54626cba2835"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/reviews/REV-0013-reuse-boundary-guidance.md",
+      "sha256": "bf19023e0e5c10a75f2e9fb95d81d933501628e2d4c8a159a86cfbac8f510dbd"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/schema.json",
       "sha256": "941af3249b23df0409e064a89fa1e540efe7c8323ed9500da86bbc3dc03e4ed8"
     },
@@ -380,7 +435,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "d13dafb0f79735d7d56b01145fb2d798ec0b8f9cda2b3feef5ca754634a5e2d9"
+      "sha256": "9add4db644937f8fa21be6dadb0cf0818bb023ed16cde8363eebc98c18289da5"
     },
     {
       "layer": "agent_harness",
@@ -456,6 +511,21 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0014-current-routing-reconciliation.md",
       "sha256": "e32ac3e2c528f323d2ba8f490785b2f560fe12533bba899bf022840d87df3ca8"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0015-architecture-decision-pass.md",
+      "sha256": "4c9bac74b86e2a8b0be333c1b3f731694590c4f247e691af4602c5f782b61dd4"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0016-architecture-verification.md",
+      "sha256": "8abd9378df45f28aaf9907732cd320808b4d12f9ceee28a9ea9a15553a4a666a"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0017-reuse-boundary-guidance.md",
+      "sha256": "7f26bb98f11f8db14d0467d3aa19ad2ede33af8fc51760d876c958fbb7edb36c"
     },
     {
       "layer": "agent_harness",
@@ -540,7 +610,7 @@
     {
       "layer": "agent_harness",
       "path": ".agents/skills/change-review/SKILL.md",
-      "sha256": "c472d7e9343ce85b83491c1d2f5b63ebf5ad8a0e27de987075fcf07552d4a054"
+      "sha256": "4b90cc7dbf68ef32b5e7e98606461845888c2518bdd1ff24777104ac6a884829"
     },
     {
       "layer": "agent_harness",
@@ -575,12 +645,12 @@
     {
       "layer": "agent_harness",
       "path": "AGENTS.md",
-      "sha256": "6fc89b1d70168b959d87041c094262c75e04679260f9493d63a7382d3c865647"
+      "sha256": "f29ba5136a1829326fb89d032212a3e8c715844381e620bfcdeff7c65e15a874"
     },
     {
       "layer": "project_source",
       "path": "BOZZETTA_IDENTITY.md",
-      "sha256": "7518230561793eb1e181107f65f4033498b925868fbb20b2dc69df956bc19ffd"
+      "sha256": "3674b8c3c4451fc637728e9235717e2cee7f6c50652d0936b4f2995ab1c0c91d"
     },
     {
       "layer": "project_source",
@@ -595,7 +665,47 @@
     {
       "layer": "project_source",
       "path": "README.md",
-      "sha256": "55a90cf3dc429fd9094750d9e4823de15c593db6b73f6f296766e35db0cd9661"
+      "sha256": "35d342e9a87a91fa849e4e94f4125a117cbf771f6e54fdf13c110703425b1080"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/architecture/2026-09-26/README.md",
+      "sha256": "ac4c749f137fc70f9d4e1f7c32157c20ddb5dadbb11eba6e60d8b444352a9f49"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/architecture/2026-09-26/backlog.md",
+      "sha256": "1076bcb912598ee2c6303e04ee0682394c470279c896701abe3a8f14d1a7821f"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/architecture/2026-09-26/family-options.md",
+      "sha256": "78c453d516376ae01f70b111179f8c74c6477df721ac262c6d9346231d168946"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/architecture/2026-09-26/family-sources.json",
+      "sha256": "331e9a32f5dcf64594476782616f82480b7e10aacc15823c696214211903f615"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/architecture/2026-09-26/verification/README.md",
+      "sha256": "66e53f8d6f62d816fc9805b79a63c97e91bfb2dcce540f45f516d2910b7facd5"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/architecture/2026-09-26/verification/adoption-review.md",
+      "sha256": "6ee57cf6b3cbc1540c2eebc00b3ca73085f5171924d0948b47b44764a01c5463"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/explicit-modeling-and-review-guidelines.md",
+      "sha256": "4a2e92cfe4930b6b576004d6c3cbb22b993404634764c1f9d917bc598c86e3a7"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/reuse-and-boundary-guidelines.md",
+      "sha256": "efc5ad061a940e5d93231976918bf0d3bc86cbb118669a8c1f54be3dd14d924c"
     },
     {
       "layer": "project_source",
@@ -860,7 +970,7 @@
     {
       "layer": "project_source",
       "path": "standalone-capability-family-packet-v1/ARCHITECTURE.md",
-      "sha256": "d91719dd7e23afc4de1cae1e8033c3c4cbf130ded88e70fa6c0018e88ea1738e"
+      "sha256": "b11b7d51c5e7c2266438b6e8e20f13f24e9c1acfddc9b532596ec0d92dfdcde9"
     },
     {
       "layer": "project_source",
@@ -880,17 +990,17 @@
     {
       "layer": "project_source",
       "path": "standalone-capability-family-packet-v1/OPEN-QUESTIONS.md",
-      "sha256": "0710e1189038874408bb842cbb6158c89aa584e25ded9f4fae003904c792e44d"
+      "sha256": "71bc52db88eeb6e36be874df195bc797ca5f4993347986065e9fca4ea6d26a24"
     },
     {
       "layer": "project_source",
       "path": "standalone-capability-family-packet-v1/PACKET-CHECKSUMS.sha256",
-      "sha256": "e0134782dff26755d450f2aa2117d4a8d8afebbf53578e51c9dbbb809fabf4ee"
+      "sha256": "6b414c02a34c00eab44ca627212867cd49fb60382139d7aa2f92a130157547cf"
     },
     {
       "layer": "project_source",
       "path": "standalone-capability-family-packet-v1/PACKET-MANIFEST.json",
-      "sha256": "54116db0e4f518ffe793df3d3ebd2b87064f00aab10b373bf1909f9126b24867"
+      "sha256": "bb592a434d43eac21a2cc6c379f85a39df4a14e0ba4c0431484ca00f2dc28566"
     },
     {
       "layer": "project_source",
@@ -2183,10 +2293,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-11-25T15:20:16.365994+00:00",
-  "generation_id": "dbead80168c99da08b66420f646f9b2a",
+  "generated_on": "2026-11-30T21:58:14.742461+00:00",
+  "generation_id": "10a7c869746d1a525fcb4e7112bad9b2",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "a197732c538f7c882627d906a0d386f1398a5814cb49e44e56da0ff28eaab8a6"
+  "source_fingerprint": "596c2317ee4474351a7596783dc7ffb2fa632a30ccd637c6ff64600c9c27adfe"
 }
