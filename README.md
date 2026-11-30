@@ -30,6 +30,10 @@ separate concerns:
 - [`project-dossier/`](project-dossier/README.md) separates intended state,
   dated observations, conformance, plans, provenance, validation, and handoff.
 
+## Ecosystem specialist identities
+
+[Bozzie · Generative Design Intelligence](BOZZETTA_IDENTITY.md) helps creators design and refine interactive websites, editing tools, and browser games. Its owner runs a standalone pilot.
+
 ## Accepted design-stage identities
 
 [Eupora](EUPORA_IDENTITY.md), pronounced yoo-POR-uh, is the accepted identity

@@ -539,6 +539,11 @@
     },
     {
       "layer": "project_source",
+      "path": "BOZZETTA_IDENTITY.md",
+      "sha256": "700dc0f2b5ceeb0c33f621d6951e0b05dede706131c46ed71bdf3afcddf158c3"
+    },
+    {
+      "layer": "project_source",
       "path": "EUPORA_IDENTITY.md",
       "sha256": "897831f662569a2c9fda4b4789474ceb5d3e3c0d73375ed2cca8850c0184a90f"
     },
@@ -550,7 +555,7 @@
     {
       "layer": "project_source",
       "path": "README.md",
-      "sha256": "6ce86448abb6dab1a3b466c87ac0faa8a47735bd643ed629ca016b6bf3a56b9c"
+      "sha256": "9f7d0af3203a025e64ff83c08c5beaf42627fc03551996893231bacf50736713"
     },
     {
       "layer": "project_source",
@@ -2133,10 +2138,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-09-25T19:19:50.608378+00:00",
-  "generation_id": "64cad212301df0e080cd99ec659b183b",
+  "generated_on": "2026-11-30T02:53:08.910839+00:00",
+  "generation_id": "15af0b35c2520c744a234d9ea9e07229",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "3da41ee9524e14ffc3c07292bb77b791dd7f2b857a7ee674699994e5be0a03c3"
+  "source_fingerprint": "85bf93557f5eb0d2ffcaf0221017c9c1ec801c731c53e047735a4c85796b422c"
 }
