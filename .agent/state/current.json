@@ -12,21 +12,30 @@
     "DEC-0004",
     "DEC-0005",
     "DEC-0006",
-    "DEC-0011"
+    "DEC-0007",
+    "DEC-0008",
+    "DEC-0009",
+    "DEC-0010",
+    "DEC-0011",
+    "DEC-0012"
   ],
   "fresh_evidence": [
-    "EVD-0023",
+    "EVD-0025",
+    "EVD-0026",
     "EVD-0027"
   ],
   "blocked_by": [],
-  "pending_gates": [],
-  "next_action": "Use DEC-0011 and BOZZETTA_IDENTITY.md for proposed ecosystem discovery. Formal admission requires a separate family decision. Family routing reconciliation is complete. Follow owning product records; any family contract change needs its own accepted task. No push.",
+  "pending_gates": [
+    "exact_protocol_and_runtime_qualification_remain_separate_from_completed_design_verification"
+  ],
+  "next_action": "Use DEC-0011 and BOZZETTA_IDENTITY.md for proposed ecosystem discovery. Formal admission requires a separate family decision. Independent architecture verification is complete. Scope the next owner task through docs/architecture/2026-09-26/verification/follow-up.md (suite) or verification/README.md (family); retain all implementation, contract, pilot and external-owner gates. Use docs/development/reuse-and-boundary-guidelines.md for reuse proposals under local DEC-0010; affected-owner and family contract/extraction gates remain unchanged.",
   "external_effects_authorized": false,
-  "external_effect_scope": "none",
-  "external_effects_observed": "TASK-0014 updates local routing documentation only; a scoped local commit follows validation. No family remote effect.",
+  "external_effect_scope": "No external mutation; user-authorized public primary-source research reads only.",
+  "external_effects_observed": "Public primary-source reads; local documentation/successor and disposable suite-owned experiments. No upgrades, services, commits, publication, deployment or production effects. TASK-0017: local documentation/navigation and designated integrity refresh only; no external effect.",
   "limitations": [
-    "Structural integrity does not establish product readiness.",
-    "Local tracking refs do not establish live remote equality.",
-    "Current child product work remains independently owned."
+    "Design corrections adopted and independently rechecked; implementation and qualification are not established.",
+    "Schema bytes, immutable pins and product code preserved.",
+    "Unresolved owner/pilot/evidence work has a concrete prioritized handoff.",
+    "October 6 reuse guidance is local family engineering adoption; specific pilots/extractions and independent-owner contracts are not adopted."
   ]
 }
