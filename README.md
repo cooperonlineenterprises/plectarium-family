@@ -32,7 +32,7 @@ separate concerns:
 
 ## Ecosystem specialist identities
 
-**Bozzetta · Generative Design Intelligence** helps creators design and refine interactive websites and browser games. Its owner runs a standalone pilot. Read the [Bozzetta identity](BOZZETTA_IDENTITY.md) and [specialist vocabulary decision](.agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md).
+**Bozzie · Generative Design Intelligence** helps creators design and refine interactive websites, editing tools, and browser games. Its owner runs a standalone pilot. Read the [Bozzie identity](BOZZETTA_IDENTITY.md) and [specialist vocabulary decision](.agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md).
 
 ## Accepted design-stage identities
 
@@ -77,3 +77,22 @@ The high-assurance repository foundation is adopted and validated under
 publication is completed under `TASK-0002`. The closure commit's own equality
 is verified as direct post-commit evidence. This setup does not establish
 product, security, compliance, release, or production readiness.
+
+## Architecture decision pass
+
+For new reuse or decomposition proposals, use the maintained
+[reuse and responsibility-boundary guideline](docs/development/reuse-and-boundary-guidelines.md).
+Its local adoption under [DEC-0010](.agent/decisions/DEC-0010-reuse-boundary-guidance.md)
+distinguishes helpers, components, capabilities, handoffs and import profiles;
+existing family and affected-owner acceptance gates remain in force.
+
+For explicit state/domain modeling and bounded code-review practices across
+capability repositories, use the maintained
+[explicit modeling and review guidelines](docs/development/explicit-modeling-and-review-guidelines.md).
+
+See [family decisions, coverage and follow-up](docs/architecture/2026-09-26/README.md)
+for the 2026-09-26 local design pass. Adoption, implementation and qualification
+are recorded separately; existing schema versions and consumer pins are preserved.
+
+Independent verification and finding-based corrections are recorded in
+[the verification handoff](docs/architecture/2026-09-26/verification/README.md).

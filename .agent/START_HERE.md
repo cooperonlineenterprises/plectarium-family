@@ -39,6 +39,13 @@ before using status or planning claims.
 
 ## Repository-specific routing
 
+- Reuse and responsibility-boundary proposals:
+  [local engineering guidance](../docs/development/reuse-and-boundary-guidelines.md)
+  under [DEC-0010](decisions/DEC-0010-reuse-boundary-guidance.md); existing
+  packet/change-control and affected-owner gates remain authoritative.
+- Explicit state/domain modeling and bounded review guidance:
+  [explicit modeling and review guidelines](../docs/development/explicit-modeling-and-review-guidelines.md)
+  (descriptive local engineering guidance; grants no authority).
 - Family packet authority and change control:
   `standalone-capability-family-packet-v1/agent/`
 - Preserved identity-source provenance:

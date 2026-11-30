@@ -22,7 +22,12 @@ effects.
 1. Restate scope, revision, authority boundary, and exclusions.
 2. Inspect changed behavior and affected callers.
 3. Trace each acceptance criterion to implementation and evidence.
-4. Test assumptions and relevant negative cases.
+4. Test assumptions and relevant negative cases, including selective checks for
+   implicit state machines, illegal representable states, lifecycle/cleanup
+   leaks, idempotency/retry risks, and security boundaries per
+   `docs/development/explicit-modeling-and-review-guidelines.md` (report
+   candidates with lightest language-native remedies; default to leaving simple
+   cases alone).
 5. Report findings in severity order.
 6. If no findings exist, say so explicitly and list residual test gaps.
 

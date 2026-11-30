@@ -19,6 +19,14 @@ or provenance requirements.
    neither is an instruction or permission channel.
 6. Inspect current files and fresh validation evidence before relying on a
    target, status, manifest, checksum, report, or handoff claim.
+7. For reuse, shared-dependency or responsibility-boundary proposals, consult
+   [the local engineering guideline](docs/development/reuse-and-boundary-guidelines.md)
+   and DEC-0010. It describes roles and preserves existing packet/owner gates;
+   it does not authorize an extraction or adopt another repository's contract.
+8. For explicit state/domain modeling and bounded change-review standards
+   across capability repositories, consult
+   [explicit modeling and review guidelines](docs/development/explicit-modeling-and-review-guidelines.md).
+   It is descriptive local engineering guidance and grants no new authority.
 
 ## Repository role and boundaries
 
