@@ -700,7 +700,7 @@
     {
       "layer": "project_source",
       "path": "docs/development/explicit-modeling-and-review-guidelines.md",
-      "sha256": "4a2e92cfe4930b6b576004d6c3cbb22b993404634764c1f9d917bc598c86e3a7"
+      "sha256": "9015f1ebce27533aed415cb82af7104e098df5d5a15a7beeeb388e9df2615e45"
     },
     {
       "layer": "project_source",
@@ -2293,10 +2293,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-11-30T21:58:14.742461+00:00",
-  "generation_id": "10a7c869746d1a525fcb4e7112bad9b2",
+  "generated_on": "2026-11-30T22:24:16.906444+00:00",
+  "generation_id": "7bf9008ddb221e48b1efea5d49f29c69",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "596c2317ee4474351a7596783dc7ffb2fa632a30ccd637c6ff64600c9c27adfe"
+  "source_fingerprint": "26541fd36d386b489446f9ab6cf840b20b0ca9b873813d46197bc2fdc768af2d"
 }
