@@ -111,7 +111,7 @@
   "validation": {
     "script": "scripts/validate-packet.py",
     "status": "passed",
-    "validated_at": "2026-09-01T01:58:24.251824+00:00",
+    "validated_at": "2026-09-27T04:13:38.154476+00:00",
     "errors": 0,
     "warnings": 0
   },
@@ -123,8 +123,8 @@
   "files": [
     {
       "path": "ARCHITECTURE.md",
-      "sha256": "d91719dd7e23afc4de1cae1e8033c3c4cbf130ded88e70fa6c0018e88ea1738e",
-      "bytes": 7351,
+      "sha256": "b11b7d51c5e7c2266438b6e8e20f13f24e9c1acfddc9b532596ec0d92dfdcde9",
+      "bytes": 7777,
       "classification": "reference-architecture"
     },
     {
@@ -147,8 +147,8 @@
     },
     {
       "path": "OPEN-QUESTIONS.md",
-      "sha256": "0710e1189038874408bb842cbb6158c89aa584e25ded9f4fae003904c792e44d",
-      "bytes": 6391,
+      "sha256": "71bc52db88eeb6e36be874df195bc797ca5f4993347986065e9fca4ea6d26a24",
+      "bytes": 13780,
       "classification": "governance"
     },
     {

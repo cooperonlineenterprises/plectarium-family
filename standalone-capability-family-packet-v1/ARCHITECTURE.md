@@ -194,3 +194,12 @@ A generated capability build packet MUST record the published family Git
 commit, packet version, SHA-256 of `PACKET-MANIFEST.json`, and exact seed paths
 used. These pins establish reproducible input identity only. They do not imply
 that a packet, capability, Plectarium, or harness trusts or authorizes another.
+
+## 2026-09-26 design elaboration
+
+The architecture decision pass at `repo:docs/architecture/2026-09-26/README.md`
+compares current options and records
+bounded local decisions, evidence limits and follow-up work. Its dispositions
+do not promote provisional contracts, change existing schema bytes or consumer
+pins, or establish implementation/release readiness. Existing invariants and
+release commitments remain controlling.

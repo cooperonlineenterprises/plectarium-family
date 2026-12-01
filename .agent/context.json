@@ -63,12 +63,12 @@
   },
   "current_task_constraints": {
     "active_task": "none",
-    "current_decision": "DEC-0006",
-    "implementation": "Documentation-only reconciliation; family packet, accepted identities and normative membership remain unchanged.",
-    "dependency_installation": "prohibited",
-    "product_execution": "prohibited",
-    "generated_integrity": "designated_harness_refresh_after_source_freeze",
-    "external_effects": "Current portfolio continuation includes a scoped local checkpoint; no push or remote effect."
+    "current_decision": "DEC-0009",
+    "implementation": "Independent architecture verification complete. Family decision meanings and gates are reaffirmed; suite corrections remain suite-owned. Future implementation/pilots require separate bounded scope.",
+    "dependency_installation": "not_performed",
+    "product_execution": "no_sibling_product_execution_performed",
+    "generated_integrity": "designated_packet_and_harness_writers_only",
+    "external_effects": "Public documentation reads only; no commit, push, publication, deployment or production effect."
   },
   "known_runtime_context": {
     "harness_runtime": "python3_version_3.11_or_newer_standard_library_only",

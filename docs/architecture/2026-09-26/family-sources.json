@@ -1,0 +1,489 @@
+{
+  "schema_version": "plectarium-family.architecture-research-sources.v1",
+  "role": "dated_bounded_research_register_not_contract_or_approval",
+  "task": "TASK-0015",
+  "recorded_on": "2026-09-26",
+  "permission_grant": false,
+  "method": [
+    "Read authority, accepted decisions, canonical specifications and checkpoint evidence.",
+    "Directly inspected current sibling foundations without running capability product code.",
+    "Parsed v0 JSON schemas and compared required properties to conceptual prose.",
+    "Read focused primary web sources; no deployment, package reservation, signing, production/provider/host pilot or legal approval."
+  ],
+  "sources": [
+    {
+      "id": "FL-01",
+      "kind": "local",
+      "path": "AGENTS.md",
+      "information_state": "instruction",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "6fc89b1d70168b959d87041c094262c75e04679260f9493d63a7382d3c865647",
+      "claim_supported": "Repository boundary and no shared runtime/domain implementation; significant work and successors; designated integrity writers.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-02",
+      "kind": "local",
+      "path": ".agent/policy.json",
+      "information_state": "governance",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "ad8c9029a74c530b55f2d0d37140e2423c1282a4917342a7b4eebf5dee173527",
+      "claim_supported": "Current task authority is external; preserve ownership, history, default-deny and explicit effects.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-03",
+      "kind": "local",
+      "path": ".agent/context.json",
+      "information_state": "governance",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "da897cfeecde958c2dfbb63952ba1e6a81137849c768c1a08fc61fb880e1ad33",
+      "claim_supported": "Source precedence and distinction among intended state, direct observations, planning and evidence.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-04",
+      "kind": "local",
+      "path": ".agent/decisions/DEC-0001-family-authority-and-harness-posture.md",
+      "information_state": "accepted_decision",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "ed5f9bd8d7cf82a4bddd8efa0b6596fdd84e8175dd276578d0557910d215767b",
+      "claim_supported": "Family owns narrow contracts; capability/suite/harness ownership planes remain independent.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-05",
+      "kind": "local",
+      "path": ".agent/decisions/DEC-0002-three-capability-no-promotion.md",
+      "information_state": "accepted_decision",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "865302eb1cd7760e097c05663ba17e5222dbed08535918513917d4933bcc5752",
+      "claim_supported": "No schema promotion or SDK/runtime extraction based on three packets; implementation-backed successor requirements.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-06",
+      "kind": "local",
+      "path": ".agent/decisions/DEC-0003-successor-sequencing-profile.md",
+      "information_state": "accepted_decision",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "c9b9c40cece9de41612c2c518331174b3d593ac3a82f6db097b9e5be112a662c",
+      "claim_supported": "Second-wave sequencing qualification only; fully qualified schema identity and consumer-owned verified imports; no promotion.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-07",
+      "kind": "local",
+      "path": ".agent/decisions/DEC-0004-checkpoint-lock-erratum.md",
+      "information_state": "accepted_decision",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "72716abe494db298a621fe2dfed1d8117e76b385e2e0e6a6cf7ae97a12ea93da",
+      "claim_supported": "Corrected family checksum pin without weakening inherited no-promotion/extraction deferral.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-08",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/FAMILY-CHARTER.md",
+      "information_state": "normative_intent",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "f15be80b6c77389c3c42bb5390999fe3d9bf27e071946ced1c6e4601522dce44",
+      "claim_supported": "Independent usefulness and domain/harness authority; real products before common abstractions.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-09",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/family-invariants.md",
+      "information_state": "normative_intent",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "5fff35216cf60ca992e8b29f8c12956b1c51f4421e28313295f24803e273f3a4",
+      "claim_supported": "Independent use, one engine, explicit effects, provenance, no automatic action or premature framework.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-10",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/OPEN-QUESTIONS.md",
+      "information_state": "governance_question_inventory",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "0710e1189038874408bb842cbb6158c89aa584e25ded9f4fae003904c792e44d",
+      "claim_supported": "FQ-001 through FQ-012 and exact question-specific evidence/owner requirements.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-11",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/ARCHITECTURE.md",
+      "information_state": "accepted_target_architecture",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "d91719dd7e23afc4de1cae1e8033c3c4cbf130ded88e70fa6c0018e88ea1738e",
+      "claim_supported": "Thin interfaces, durable results, independent ownership and no sibling engine imports.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-12",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/ROADMAP.md",
+      "information_state": "accepted_sequencing",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "62a9fa7f66fd8a6eac957e78daafff5b11a6945bf3eb357cade8d5f2d8e889c5",
+      "claim_supported": "Three-capability evidence checkpoint, later Sibyl aggregation, non-Octon consumer and complexity evidence before SDK.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-13",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/RELEASE-CRITERIA.md",
+      "information_state": "normative_release_criteria",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "e9cf65ae869813cd178c90f7d715748f9669767f7ed4232d733997419d9cd25f",
+      "claim_supported": "Family packet release requirements; packet validity differs from product readiness.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-14",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/agent/change-control.md",
+      "information_state": "governance",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "3e027739b94d9fc44ed0b39bd8da0cfa023db6ab5048f5ddf3191d5ebd0d170a",
+      "claim_supported": "Changes to shared semantics/promotion/provider classes/extraction require family ADR and architecture/security review.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-15",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/provisional-manifest.md",
+      "information_state": "provisional_contract_intent",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "83466b5a08cb34e0c7fae7c118a025ac81aa93429f364da3f8f47e5ce58f2350",
+      "claim_supported": "Static discovery must not imply execution/trust; v0 experimentally tests three named capabilities.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-16",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/result-envelope.md",
+      "information_state": "provisional_contract_intent",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "f0ba39368ad66f029ea00d8bf4e72eaf0a415108a4a62bb4b3b65420acca78ab",
+      "claim_supported": "Common conceptual fields and independent capability payloads; canonical content identity differs from packaging.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-17",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/schemas/result-envelope.v0.schema.json",
+      "information_state": "provisional_executable_schema",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "3305a484ed96e5475fed3a16cb98050ed36fde0946fee1d4c4565737ad88ded6",
+      "claim_supported": "Directly parsed required/properties lists; request, plan, environment, content identity, tool/time fields are optional in the schema.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-18",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/schemas/standalone-capability-manifest.v0.schema.json",
+      "information_state": "provisional_executable_schema",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "47bac44717652d531548fa360d19021939333b73636cfe50265ecd418a2a06d7",
+      "claim_supported": "Directly parsed manifest shape remains PROVISIONAL.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-19",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/imported-evidence.md",
+      "information_state": "normative_preservation_rules",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "de481ac54de73a2e389797ad21419300da433a3788c7e687b9a4f20776af063e",
+      "claim_supported": "Preserve source identity, completion, evidence class, freshness, limitations; derived evidence is distinct.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-20",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/completion-conventions.md",
+      "information_state": "normative_semantics_provisional_shape",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "335bffcf8632e633cc8313615b9096181cd8abe62b50494777f0e73d7332ca41",
+      "claim_supported": "Five established completion meanings; domain details allowed; no clean inference from missing evidence.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-21",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/interface-conventions.md",
+      "information_state": "normative_principles_reference_commands",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "2d7761731a38966bd20d3ee74bc20051ccd4ccb0431bfd310c5827b27d31ca75",
+      "claim_supported": "Independent CLI/CI, same semantic engine, no transport privilege; static/projection boundaries.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-22",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/skill-conventions.md",
+      "information_state": "accepted_convention",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "606b74498c598d19bfa9f2790a7b06fe95ed549f52598e5a3830b1e3acd4de6b",
+      "claim_supported": "Canonical skill sources generate thin adapters; independent routing/behavior evaluation.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-23",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/spec/authority-model.md",
+      "information_state": "normative_authority_provisional_vocabulary",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "7b8fdba62aa0e02acce56d3e2957a109c10422b67089b693b61f41e21418c76d",
+      "claim_supported": "External acceptance of exact scoped plans; no transitive permission inheritance; production denied without explicit authority.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-24",
+      "kind": "local",
+      "path": "project-dossier/conformance/three-capability-conventions-v3/DIVERGENCES.json",
+      "information_state": "historical_checkpoint_evidence",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "2a06e24aad15cc5466d51b6a7d758afa722d01d43f7403c5e480a74d84c1452f",
+      "claim_supported": "Seven contract stabilization blockers remain; no second-wave generation blocker; SDK/runtime deferred.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-25",
+      "kind": "local",
+      "path": "project-dossier/conformance/three-capability-conventions-v3/STATUS-REPORT.md",
+      "information_state": "historical_checkpoint_report",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "303b76893c32f06ccc32fefc037b00b87b5cc7821be8b705b18020dcc128309d",
+      "claim_supported": "Profile-qualified packet comparison; historical publication paragraph is not current state or authority.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-26",
+      "kind": "local",
+      "path": "standalone-capability-family-packet-v1/research/licensing.md",
+      "information_state": "research_boundary",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "4c0f1ee07edad4c18b4127f444025977231bffc776ca91e451c51081849b67e7",
+      "claim_supported": "Source-specific license/NOTICE review required; no family outbound license adopted.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-27",
+      "kind": "local",
+      "path": "../../titra/repo/.agent/decisions/DEC-0003-local-python-verification-milestone.md",
+      "information_state": "accepted_capability_decision",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "20b88268185892100cf0c039e2a70c056db99054ad338cf60eaa5c93e1acdb52",
+      "claim_supported": "Bounded local Python milestone and explicitly limited macOS isolation; no hard aggregate RAM/disk claim.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-28",
+      "kind": "local",
+      "path": "../../ortha/repo/src/ortha/cli.py",
+      "information_state": "observed_source",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "17402110349b87e2c1a75c63434776633f031b1ba0845751b73aaeeda22522d1",
+      "claim_supported": "Minimal version CLI; analysis refuses operation_unavailable. Not a functioning conformance engine.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-29",
+      "kind": "local",
+      "path": "../../ortha/repo/.agent/state/current.json",
+      "information_state": "operational_projection",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "73a71e6973de39cb315987332bf4b38b43d8f551c105574de3294af665fd881c",
+      "claim_supported": "Stated no product implementation is less precise than the observed skeleton; state is not production evidence.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-30",
+      "kind": "local",
+      "path": "../../genea/repo/.agent/decisions/DEC-0004-runtime-and-local-identity.md",
+      "information_state": "accepted_capability_decision",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "664008e730946554455766aaeaa16d20582c99696ee261ef9e419409bdb301a7",
+      "claim_supported": "Python and local names selected in owner repository; public identifiers remain gated.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-31",
+      "kind": "local",
+      "path": "../../verity/repo/.agent/state/current.json",
+      "information_state": "operational_projection",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "0e5f5721597edd03cb7ade47377e43d79b129c1e66bc22253a5f5d8424496888",
+      "claim_supported": "Foundation implementation in progress and explicit no production release claim; can change concurrently.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FL-32",
+      "kind": "local",
+      "path": "../../sibyl/repo/.agent/state/current.json",
+      "information_state": "operational_projection",
+      "observed_on": "2026-09-26",
+      "sha256_at_observation": "c302fcd68c33e9292ac4eaa49ef5ab51fabec3bbdd5244e9395ea49932ef1782",
+      "claim_supported": "No product implementation; aggregation maturity not established.",
+      "limitations": "File observation establishes content only; accepted intent is not implemented behavior. Sibling repositories may change concurrently."
+    },
+    {
+      "id": "FW-01",
+      "kind": "primary_web_source",
+      "url": "https://github.com/opencontainers/image-spec/blob/main/annotations.md",
+      "title": "OCI Image Specification: annotations",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-003",
+        "FQ-004"
+      ],
+      "claim_supported": "Annotations are optional string metadata with namespacing rules; projections do not constitute a typed family manifest.",
+      "evidence_class": "documentation_observation",
+      "limitations": "Unpinned upstream main observed today; no OCI image, runtime or adapter tested."
+    },
+    {
+      "id": "FW-02",
+      "kind": "primary_web_source",
+      "url": "https://docs.sigstore.dev/cosign/verifying/verify/",
+      "title": "Sigstore Cosign signature verification",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-005"
+      ],
+      "claim_supported": "Verification supports artifact binding and certificate identity/issuer checks.",
+      "evidence_class": "documentation_observation",
+      "limitations": "Documentation only; no local signing, trust-root, key rotation or offline recovery test executed."
+    },
+    {
+      "id": "FW-03",
+      "kind": "primary_web_source",
+      "url": "https://docs.sigstore.dev/about/bundle/",
+      "title": "Sigstore Bundle Format",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-005"
+      ],
+      "claim_supported": "Bundle carries signature content and verification material, including certificate/key identifiers and supporting log/time evidence.",
+      "evidence_class": "documentation_observation",
+      "limitations": "Observed page states format version 0.3.2 and updated 2025-01-14; not an SDK pin, interoperability or offline trust qualification."
+    },
+    {
+      "id": "FW-04",
+      "kind": "primary_web_source",
+      "url": "https://semver.org/",
+      "title": "Semantic Versioning 2.0.0",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "A05",
+        "FQ-001",
+        "FQ-002"
+      ],
+      "claim_supported": "Versioning distinguishes incompatible public API changes; major-zero APIs may be unstable.",
+      "evidence_class": "documentation_observation",
+      "limitations": "SemVer conveys declared release policy, not proven semantic compatibility or a mandatory family migration schedule."
+    },
+    {
+      "id": "FW-05",
+      "kind": "primary_web_source",
+      "url": "https://agentskills.io/specification",
+      "title": "Agent Skills specification",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-004",
+        "FQ-011"
+      ],
+      "claim_supported": "SKILL.md metadata/naming rules and optional host-varying allowed-tools support; structural validation is narrower than routing/behavior.",
+      "evidence_class": "documentation_observation",
+      "limitations": "No host compatibility or installation/routing tests executed; public package names not searched or reserved."
+    },
+    {
+      "id": "FW-06",
+      "kind": "primary_web_source",
+      "url": "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md",
+      "title": "in-toto attestation statement v1",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-002",
+        "A04"
+      ],
+      "claim_supported": "Digest-bound subject and typed predicate provide a primary example of separating identity and specialized statements.",
+      "evidence_class": "documentation_observation",
+      "limitations": "Design analogy only, not family envelope adoption or demonstrated consumer compatibility; main not pinned."
+    },
+    {
+      "id": "FW-07",
+      "kind": "primary_web_source",
+      "url": "https://doc.rust-lang.org/rustc/platform-support.html",
+      "title": "Rust platform support",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-009",
+        "A10"
+      ],
+      "claim_supported": "Target tiers provide different build/testing guarantees and must be distinguished when judging deployment feasibility.",
+      "evidence_class": "documentation_observation",
+      "limitations": "Compiler support does not prove capability product portability, security or performance; no benchmark executed."
+    },
+    {
+      "id": "FW-08",
+      "kind": "primary_web_source",
+      "url": "https://playwright.dev/docs/languages",
+      "title": "Playwright supported languages",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-009"
+      ],
+      "claim_supported": "Browser automation offers several language/test integrations, supporting domain-ecosystem evaluation rather than uniform family language assumptions.",
+      "evidence_class": "documentation_observation",
+      "limitations": "No language performance comparison or Iris implementation qualification performed."
+    },
+    {
+      "id": "FW-09",
+      "kind": "primary_web_source",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "title": "Apache License 2.0",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-012"
+      ],
+      "claim_supported": "Primary text contains copyright/patent grants and redistribution/notice provisions for owner review.",
+      "evidence_class": "documentation_observation",
+      "limitations": "Not legal advice, chain-of-title verification, compatibility determination or adoption of a repository license."
+    },
+    {
+      "id": "FW-10",
+      "kind": "primary_web_source",
+      "url": "https://creativecommons.org/licenses/by/4.0/legalcode.en",
+      "title": "Creative Commons Attribution 4.0 legal code",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-012"
+      ],
+      "claim_supported": "Primary alternative terms for an explicit documentation-license comparison.",
+      "evidence_class": "documentation_observation",
+      "limitations": "No claim that CC BY is selected or that any repository content can be relicensed; owner/legal review required."
+    },
+    {
+      "id": "FW-11",
+      "kind": "primary_web_source",
+      "url": "https://atlasgo.io/",
+      "title": "Atlas database schema management",
+      "retrieved_on": "2026-09-26",
+      "questions": [
+        "FQ-004"
+      ],
+      "claim_supported": "An unrelated existing database product uses Atlas and demonstrates atlas CLI usage; bare character names cannot be assumed unambiguous.",
+      "evidence_class": "documentation_observation",
+      "limitations": "This is one concrete naming collision example, not registry availability research, trademark clearance, name reservation or assessment of the external product."
+    }
+  ],
+  "claim_limits": [
+    "No production interoperability gate or family stabilization gate is satisfied by this investigation.",
+    "No public names or licenses adopted; no contract or consumer pins changed.",
+    "Source fingerprints identify observed bytes; they are not compatibility attestations or permission grants."
+  ]
+}
