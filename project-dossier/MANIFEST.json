@@ -650,7 +650,7 @@
     {
       "layer": "project_source",
       "path": "BOZZETTA_IDENTITY.md",
-      "sha256": "3674b8c3c4451fc637728e9235717e2cee7f6c50652d0936b4f2995ab1c0c91d"
+      "sha256": "6108be4d8eeb1b0461880502f64cc7a185c05d41b76c47a2f4d1fa044be64404"
     },
     {
       "layer": "project_source",
@@ -2293,10 +2293,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-11-30T22:24:16.906444+00:00",
-  "generation_id": "7bf9008ddb221e48b1efea5d49f29c69",
+  "generated_on": "2026-12-01T03:02:12.078485+00:00",
+  "generation_id": "442697e93178fc1dac73a6b7b54df0b0",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "26541fd36d386b489446f9ab6cf840b20b0ca9b873813d46197bc2fdc768af2d"
+  "source_fingerprint": "e0de99cd0e592bf10bfad6978d041d9414e752a4a2ffb4f5d07c8e7ead18e798"
 }
