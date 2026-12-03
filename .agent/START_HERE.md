@@ -46,6 +46,10 @@ before using status or planning claims.
 - Explicit state/domain modeling and bounded review guidance:
   [explicit modeling and review guidelines](../docs/development/explicit-modeling-and-review-guidelines.md)
   (descriptive local engineering guidance; grants no authority).
+- For CLI-first interfaces, language selection and zero-runtime-setup delivery,
+  consult the [interface, language, and packaging guidelines](../docs/development/interface-language-and-packaging-guidelines.md)
+  under [DEC-0014](decisions/DEC-0014-cli-first-language-tiers-and-packaging.md)
+  (local family engineering guidance; grants no authority).
 - Family packet authority and change control:
   `standalone-capability-family-packet-v1/agent/`
 - Preserved identity-source provenance:

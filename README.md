@@ -32,7 +32,7 @@ separate concerns:
 
 ## Ecosystem specialist identities
 
-**Bozzie · Generative Design Intelligence** helps creators design and refine interactive websites, editing tools, and browser games. Its owner runs a standalone pilot. Read the [Bozzie identity](BOZZETTA_IDENTITY.md) and [specialist vocabulary decision](.agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md).
+**Bozzetta · Generative Design Intelligence** helps creators design and refine interactive websites, editing tools, and browser games. **Bozi** is its representative clay bot. Its owner runs a standalone pilot. [Bozzetta and Bozi](BOZZETTA_IDENTITY.md) · [Specialist vocabulary decision](.agent/decisions/DEC-0011-bozzetta-and-specialist-vocabulary.md)
 
 ## Accepted design-stage identities
 
@@ -89,6 +89,10 @@ existing family and affected-owner acceptance gates remain in force.
 For explicit state/domain modeling and bounded code-review practices across
 capability repositories, use the maintained
 [explicit modeling and review guidelines](docs/development/explicit-modeling-and-review-guidelines.md).
+
+For CLI-first interfaces, language selection and zero-runtime-setup delivery,
+use the [interface, language, and packaging guidelines](docs/development/interface-language-and-packaging-guidelines.md)
+adopted locally under [DEC-0014](.agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md).
 
 See [family decisions, coverage and follow-up](docs/architecture/2026-09-26/README.md)
 for the 2026-09-26 local design pass. Adoption, implementation and qualification

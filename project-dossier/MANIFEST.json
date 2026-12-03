@@ -5,7 +5,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/START_HERE.md",
-      "sha256": "649799cad1a5b47306d2fa7c2328b514eab67c7ef7a0696d8b8268fe17ea20df"
+      "sha256": "8103c8fc6b0bbfc92514f6f4935cd65d1b009bfccfb6d2dabecef93d48098e20"
     },
     {
       "layer": "agent_harness",
@@ -121,6 +121,16 @@
       "layer": "agent_harness",
       "path": ".agent/decisions/DEC-0012-explicit-modeling-and-review-guidance.md",
       "sha256": "267aa907889219626703a666ec8f0e045de573034587b7b9436b14b417f50965"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0013-bozzetta-and-bozi.md",
+      "sha256": "0a6db6cc4480241cf772ea88917441f3ec5d0e278ac6d99c03cd98c856bb1d42"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md",
+      "sha256": "335430aa4a46a41743a353185577c778245cad33e4ad40c21a9f9320d96ecbd9"
     },
     {
       "layer": "agent_harness",
@@ -274,6 +284,16 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0028-bozzetta-and-bozi.md",
+      "sha256": "1189ef0fa74ce1022cb1e5dc4b244d5ce0dfe338fa6829fe05a7a0c03388432b"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0029-cli-first-language-tiers-and-packaging.md",
+      "sha256": "d83e6315274272a1755093637034d9b1b3461600f77b2c1882cc537a46771f8a"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/evidence/README.md",
       "sha256": "68138e16a1146373c40e760402e3da10f90969c38f2bd6371cf72bbeaa25439a"
     },
@@ -389,6 +409,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/reviews/REV-0014-cli-first-language-tiers-and-packaging.md",
+      "sha256": "76ed1235cdda7da2d4b5fb1284382f5143af810bf072235407c79d7706a0f23c"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/schema.json",
       "sha256": "941af3249b23df0409e064a89fa1e540efe7c8323ed9500da86bbc3dc03e4ed8"
     },
@@ -435,7 +460,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "9add4db644937f8fa21be6dadb0cf0818bb023ed16cde8363eebc98c18289da5"
+      "sha256": "031fa1244053c0e65b6527d5b74f0861ef685fe5b31e9d94837077690cb00166"
     },
     {
       "layer": "agent_harness",
@@ -531,6 +556,16 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0018-bozzetta-and-specialist-vocabulary.md",
       "sha256": "172b50e444a43a3329f92731f13493511c8277fdd420c8fab826e5b6696f3d12"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0019-bozzetta-and-bozi.md",
+      "sha256": "c75755132b99bd937aad08aae62a6619a6555f2e698fc3f8c1b529032368cd93"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0020-cli-first-language-tiers-and-packaging.md",
+      "sha256": "4b516db5ab93e3089438e7affc10d47f0b3f24e1bf4881965fbbddbd4d2175d8"
     },
     {
       "layer": "agent_harness",
@@ -645,12 +680,12 @@
     {
       "layer": "agent_harness",
       "path": "AGENTS.md",
-      "sha256": "f29ba5136a1829326fb89d032212a3e8c715844381e620bfcdeff7c65e15a874"
+      "sha256": "725577bbf9933e7be65876aa02d9d93bc53c5669b15dcdfcb7301055ddf3e56f"
     },
     {
       "layer": "project_source",
       "path": "BOZZETTA_IDENTITY.md",
-      "sha256": "6108be4d8eeb1b0461880502f64cc7a185c05d41b76c47a2f4d1fa044be64404"
+      "sha256": "b3cc0cc6f742a83abe1081195e05be81f12e3495812af7b7c5ad98448090b730"
     },
     {
       "layer": "project_source",
@@ -665,7 +700,7 @@
     {
       "layer": "project_source",
       "path": "README.md",
-      "sha256": "35d342e9a87a91fa849e4e94f4125a117cbf771f6e54fdf13c110703425b1080"
+      "sha256": "73c400668b24af22ec522328e4b9748df9b7ee2f879c90503f3fd1b0d97c26c0"
     },
     {
       "layer": "project_source",
@@ -701,6 +736,11 @@
       "layer": "project_source",
       "path": "docs/development/explicit-modeling-and-review-guidelines.md",
       "sha256": "9015f1ebce27533aed415cb82af7104e098df5d5a15a7beeeb388e9df2615e45"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/interface-language-and-packaging-guidelines.md",
+      "sha256": "c08627994e8f0656121d0fd6c0170576030c6f6b4b45b680953b317762808c8b"
     },
     {
       "layer": "project_source",
@@ -2293,10 +2333,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-12-01T03:02:12.078485+00:00",
-  "generation_id": "442697e93178fc1dac73a6b7b54df0b0",
+  "generated_on": "2026-12-03T13:43:32.186195+00:00",
+  "generation_id": "b513fefb479d1f76c207dba11f610a98",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "e0de99cd0e592bf10bfad6978d041d9414e752a4a2ffb4f5d07c8e7ead18e798"
+  "source_fingerprint": "8462177c850e5523d7f2a206a6fa6a6c80ecaf9a152993dba65a20716d82c384"
 }

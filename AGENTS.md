@@ -27,6 +27,11 @@ or provenance requirements.
    across capability repositories, consult
    [explicit modeling and review guidelines](docs/development/explicit-modeling-and-review-guidelines.md).
    It is descriptive local engineering guidance and grants no new authority.
+9. For the CLI + JSON + Thin Skill default, two-language core and zero-runtime-setup
+   packaging rules, consult the [interface, language, and packaging guidelines](docs/development/interface-language-and-packaging-guidelines.md)
+   under [DEC-0014](.agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md).
+   This local family engineering guidance grants no new authority over packet
+   contracts or independent owners' decisions.
 
 ## Repository role and boundaries
 
