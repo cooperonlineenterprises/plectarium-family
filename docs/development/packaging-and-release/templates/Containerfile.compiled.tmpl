@@ -1,0 +1,112 @@
+# >>> template notes (dropped when a release workflow renders this file)
+#
+# Containerfile.compiled.tmpl - OCI image for a Template A (Rust or Go) release.
+#
+# Authority: local family engineering template under DEC-0014. Image, registry
+# and namespace names are intended names only (DEC-0008 FQ-004 is open). This
+# file pushes nothing, selects no license (DEC-0009 FQ-012) and carries no
+# credential, key or trust root (DEC-0009 FQ-005).
+#
+# Render-time placeholders, written in angle brackets and replaced before the
+# build (Template A does this with sed and then refuses any leftover):
+#   <tool>              executable name; the entry point is bin/<tool>
+#   <verify_base_ref>   small POSIX userland image, pinned as name@sha256:<digest>;
+#                       used only by the verify stage (busybox is enough)
+#   <runtime_base_ref>  runtime base, pinned as name@sha256:<digest>; a static
+#                       distroless "nonroot" base suits a static executable
+# Build-time arguments, written as ${ARG}:
+#   ARCHIVE_SHA256      required. SHA-256 of release-archive.tar.gz, as recorded
+#                       for this platform in the release's ARCHIVES.sha256. The
+#                       verify stage fails when the archive in the build context
+#                       has another digest, so the image can be built from that
+#                       one archive only.
+#   VERSION             required. The release version. The verify stage fails
+#                       when the archive's manifest carries another version, so
+#                       the version label cannot disagree with the content.
+#   REVISION, CREATED, SOURCE_URL, LICENSES   only fill the OCI labels.
+#
+# Build context (exactly these three files; build with --network=none):
+#   release-archive.tar.gz      the prebuilt Linux release archive for the image
+#                               platform, already verified on a clean host
+#   ARCHIVES.sha256             the release's verified archive digest list
+#   verify-release-archive.sh   the verifier from the same pinned template commit
+#
+# The verify stage checks layout, manifest identity and the complete SHA256SUMS
+# inventory. It does not run the tool; the release workflow's verification legs
+# do that, and Template A exercises the finished image.
+#
+# The image is built from the release archive and nothing else: no compiler, no
+# package manager and no download runs in any stage.
+#
+# <<< template notes
+# Base images are pinned by digest. The release workflow refuses a reference
+# without @sha256: before this file is built.
+ARG VERIFY_BASE=<verify_base_ref>
+ARG RUNTIME_BASE=<runtime_base_ref>
+
+# --- Stage 1: verify the prebuilt archive, then unpack it ---------------------
+FROM ${VERIFY_BASE} AS verify
+# Required build arguments. ARCHIVE_SHA256 is the digest that ARCHIVES.sha256
+# records for this platform's archive, VERSION is the release version, and
+# PLATFORM is the archive platform (for example linux-x86_64 or linux-arm64).
+# The stage verifies that ARCHIVES.sha256 holds exactly one record for
+# <tool>-${VERSION}-${PLATFORM}.tar.gz, that its digest equals ARCHIVE_SHA256,
+# and that release-archive.tar.gz matches that exact digest.
+ARG ARCHIVE_SHA256
+ARG VERSION
+ARG PLATFORM
+COPY release-archive.tar.gz ARCHIVES.sha256 verify-release-archive.sh /in/
+RUN set -eu; \
+    case "${ARCHIVE_SHA256:-}" in \
+      "" | *[!0-9a-f]*) echo "ARCHIVE_SHA256 must be the SHA-256 of the archive: 64 lowercase hex digits" >&2; exit 1 ;; \
+    esac; \
+    [ "${#ARCHIVE_SHA256}" -eq 64 ] || { echo "ARCHIVE_SHA256 must be 64 hex digits" >&2; exit 1; }; \
+    [ -n "${VERSION:-}" ] || { echo "VERSION must be the release version" >&2; exit 1; }; \
+    case "${PLATFORM:-}" in \
+      linux-x86_64 | linux-arm64) ;; \
+      *) echo "PLATFORM must be linux-x86_64 or linux-arm64" >&2; exit 1 ;; \
+    esac; \
+    listed=$(awk -v name="<tool>-${VERSION}-${PLATFORM}.tar.gz" 'substr($0, 65, 2) == "  " && substr($0, 67) == name { d = substr($0, 1, 64); n++ } END { if (n != 1) exit 1; print d }' /in/ARCHIVES.sha256) || { echo "ARCHIVES.sha256 must hold exactly one record for <tool>-${VERSION}-${PLATFORM}.tar.gz" >&2; exit 1; }; \
+    [ "${listed}" = "${ARCHIVE_SHA256}" ] || { echo "ARCHIVE_SHA256 disagrees with ARCHIVES.sha256 for <tool>-${VERSION}-${PLATFORM}.tar.gz" >&2; exit 1; }; \
+    if command -v sha256sum >/dev/null 2>&1; then actual=$(sha256sum </in/release-archive.tar.gz); \
+    else actual=$(shasum -a 256 </in/release-archive.tar.gz); fi; \
+    [ "${actual%% *}" = "${ARCHIVE_SHA256}" ] || { echo "release-archive.tar.gz is not the archive that ARCHIVE_SHA256 names" >&2; exit 1; }; \
+    sh /in/verify-release-archive.sh --tool <tool> --archive /in/release-archive.tar.gz --expect-version "${VERSION}"; \
+    mkdir -p /out/opt/plectarium; \
+    tar -xzf /in/release-archive.tar.gz -C /out/opt/plectarium --strip-components=1; \
+    sh /in/verify-release-archive.sh --tool <tool> --dir /out/opt/plectarium --expect-version "${VERSION}"; \
+    chmod -R a-w,a+rX /out/opt/plectarium
+
+# --- Stage 2: runtime ---------------------------------------------------------
+FROM ${RUNTIME_BASE}
+
+ARG RUNTIME_BASE
+ARG VERSION
+ARG REVISION
+ARG CREATED
+ARG SOURCE_URL
+# LICENSES stays empty until the owner has selected terms. Never guess it.
+ARG LICENSES=""
+LABEL org.opencontainers.image.title="<tool>" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}" \
+      org.opencontainers.image.source="${SOURCE_URL}" \
+      org.opencontainers.image.licenses="${LICENSES}" \
+      org.opencontainers.image.base.name="${RUNTIME_BASE}"
+
+# Root owns the payload and nobody can write it, so the image runs unchanged on
+# a read-only root filesystem.
+COPY --from=verify --chown=0:0 /out/opt/plectarium /opt/plectarium
+WORKDIR /work
+
+# Numeric non-root identity. No set-id file, credential or package manager is
+# added. /tmp is writable only when the operator mounts it.
+USER 65532:65532
+
+# Intended run posture (the container gets the same permission envelope as the
+# direct CLI and no more):
+#   docker run --rm --read-only --network=none --cap-drop=ALL \
+#     --security-opt=no-new-privileges --tmpfs /tmp IMAGE@sha256:DIGEST doctor --json
+ENTRYPOINT ["/opt/plectarium/bin/<tool>"]
+CMD ["--version"]

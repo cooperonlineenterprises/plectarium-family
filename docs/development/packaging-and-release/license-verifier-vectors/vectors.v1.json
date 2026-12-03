@@ -1,0 +1,1707 @@
+{
+  "schema_version": "plectarium.offline-license-vectors.v1",
+  "fixture_only": true,
+  "warning": "PUBLIC TEST FIXTURE KEYS ONLY - NEVER USE FOR PRODUCTION SIGNING",
+  "public_keys": {
+    "primary": "3600b13efcf700aace8bfe0be53a9a5cae68117fdd39c8506ee91fbe7c443523",
+    "rotated": "d339b5cf00c5a6d1c75898dc11f52e8dd218541707fb3a8ac804802bf3060880",
+    "rogue": "8658dc94de1b28d5af1ba2a0e9bc04e8e3d6a81fc88f050a6d29c2d1da0074d2",
+    "identity": "0100000000000000000000000000000000000000000000000000000000000000",
+    "mixed-order": "9599999999999999999999999999999999999999999999999999999999999999",
+    "mixed-order-2l": "b7ff4ec10308ff55317401f41ac565a35197ee8022c637af9116e04183bbcadc"
+  },
+  "trusted_pins": [
+    {
+      "issuer_id": "fixture-issuer",
+      "key_id": "key-1",
+      "fixture_key": "primary"
+    },
+    {
+      "issuer_id": "fixture-issuer",
+      "key_id": "key-2",
+      "fixture_key": "rotated"
+    }
+  ],
+  "default_token": {
+    "schema_version": "plectarium.offline-license.v1",
+    "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+    "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+  },
+  "default_request": {
+    "product": {
+      "family_id": "standalone-capability-family",
+      "capability_id": "fixture-inspector"
+    },
+    "entitlement": "inspect",
+    "now_utc": "2026-02-01T00:00:00Z"
+  },
+  "point_checks": [
+    {
+      "id": "primary",
+      "point_hex": "3600b13efcf700aace8bfe0be53a9a5cae68117fdd39c8506ee91fbe7c443523",
+      "admissible": true
+    },
+    {
+      "id": "rotated",
+      "point_hex": "d339b5cf00c5a6d1c75898dc11f52e8dd218541707fb3a8ac804802bf3060880",
+      "admissible": true
+    },
+    {
+      "id": "standard_base_point",
+      "point_hex": "5866666666666666666666666666666666666666666666666666666666666666",
+      "admissible": true
+    },
+    {
+      "id": "identity",
+      "point_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "admissible": false
+    },
+    {
+      "id": "order_two",
+      "point_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "admissible": false
+    },
+    {
+      "id": "order_four",
+      "point_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "admissible": false
+    },
+    {
+      "id": "mixed_order",
+      "point_hex": "9599999999999999999999999999999999999999999999999999999999999999",
+      "admissible": false
+    },
+    {
+      "id": "noncanonical_y",
+      "point_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "admissible": false
+    },
+    {
+      "id": "negative_zero",
+      "point_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "admissible": false
+    },
+    {
+      "id": "off_curve",
+      "point_hex": "0200000000000000000000000000000000000000000000000000000000000000",
+      "admissible": false
+    },
+    {
+      "id": "short_encoding",
+      "point_hex": "01",
+      "admissible": false
+    },
+    {
+      "id": "mixed_order_4l",
+      "point_hex": "0400000000000000000000000000000000000000000000000000000000000000",
+      "admissible": false
+    },
+    {
+      "id": "mixed_order_8l",
+      "point_hex": "0300000000000000000000000000000000000000000000000000000000000000",
+      "admissible": false
+    },
+    {
+      "id": "mixed_order_2l_derived",
+      "point_hex": "b7ff4ec10308ff55317401f41ac565a35197ee8022c637af9116e04183bbcadc",
+      "admissible": false
+    }
+  ],
+  "vectors": [
+    {
+      "id": "standard_valid",
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true,
+          "openssl_valid": true
+        }
+      ]
+    },
+    {
+      "id": "multi_entitlement_valid",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"export\",\"inspect\",\"render\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "vBmrbgJvCZd5H-0ifmwFJYgDJlC250R53J8uymd7haY_U4DWWGpzX9wuMs8vKO0jVyQu7MOrDDWLsuugAtUtDA"
+      },
+      "request": {
+        "entitlement": "render"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "rotated_key_valid",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-2\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "0bfZXYLzIHVe6rn70e1WY7ZkneG6t-2v4SC12FD-GgpwQT9KXDP9dZvVhiLsoraQalCi60sFucINJDdypv2fCg"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "rotated",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "exact_not_before",
+      "request": {
+        "now_utc": "2026-01-10T12:30:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "exact_expires_at",
+      "request": {
+        "now_utc": "2026-02-10T12:30:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "ecosystem_product_valid",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"ecosystem\":\"plectarium\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "_VcVV7IasuPI-kvFWg3THwRl_ng8UOsCklkdmwNZPtTI4XEhAL2g4K8mo7MnTBeGkkhurLHime3fGFW6Ai-nCQ"
+      },
+      "request": {
+        "product": {
+          "ecosystem": "plectarium",
+          "capability_id": "fixture-inspector"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_issuer_rogue_unpinned",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"rogue-issuer\",\"key_id\":\"rogue-key\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "N0n8rgWTUSLk1XGz8J6jpM-BotKA8EWeTA3iRoBYT52oLk2Ms-2EDsI61FA4r5JYV20DZ0moimmc_rvq26rfAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNKNOWN_ISSUER_OR_KEY"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "rogue",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_issuer_with_known_key_id",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"other-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "tt7OAD0U3Ry0Re0e27TTH9_RXIg4pXVEaNItjMKjz-o2LH51rSW7pppv6dB9uKHLMYUgJ9S1wt2Th6mYhOb8Bg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNKNOWN_ISSUER_OR_KEY"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "unknown_key_for_known_issuer",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-3\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "AD0Bang4DACApSaRnUKfjbAYpRBBFbNmLxEoZup0OHu5YWawbGm9ekzQvAJNWtOfaNQX1N0UBtpwlbgS7osrBA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNKNOWN_ISSUER_OR_KEY"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "rogue_signer_claims_trusted_pair",
+      "token": {
+        "signature": "DOQB50lAlDgLXVt8dw512x4YYVGE55aqPPQdaYV6XMhT4R3rL-rqMAMZb1kI8FT7wriIIDifIp7xp4A5dj_IBA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "rogue",
+          "valid": true
+        },
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "wrong_capability",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-exporter\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "6sRdSQIiSt6f6GOXKBT46l6RMoo95AK4RuAXcUXnDXE020GPbFnWpzbwDdyl59VDJzBf3wzIHYWpwfr_1ObaAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_WRONG_PRODUCT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_family",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"other-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "lo0Kfj6X46yPTsHIlu8nli9klcYwXJbAeEPz6LpUv7INModIJZUgvmunxVua42d9XXzoVboQd39r5uGBgUPlCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_WRONG_PRODUCT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "namespace_kind_mismatch",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"ecosystem\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "RFtWI2NlWXldoG0DNbw0U9cjxGKECytm2nYR0bJu_bU92mxDGIzxKnqYrBRUQE8HlpggNSntmF6wi5teG4XoAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_WRONG_PRODUCT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "missing_entitlement",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"render\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "8z3Qh_BzIpnPeWJ0l_5ST3Dy8EoCfIxLDmKVD_aNKDHLL0pQxR7l5rTFX6aY-KyOuFQJo8dYhseHe198_dSyDw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MISSING_ENTITLEMENT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "request": {
+        "now_utc": "2026-02-10T12:30:01Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_EXPIRED"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "not_yet_valid",
+      "request": {
+        "now_utc": "2026-01-10T12:29:59Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_NOT_YET_VALID"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "expires_before_not_before",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-01-10T12:29:59Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "BvocYhIgMyNBKsCa-yZCmji494fu2bFQt-k2uZNNvBnz78Vc4AwZ8TNm-kUmgJhnbn2Kbtd94rcLk_8ejE-hCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "issued_after_expiry",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-02-10T12:30:01Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "UDmV0ft-jRdSEumnpuzt9I5n9V7O1pwfE1GwCv7mMbRGTamKlZMC_k4CvElaeyqjBMRub5VlIDWpCEKdFRO1AQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "impossible_calendar_date",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-30T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "QIL1Ykw98QFGJ8tPGyGhaLz9pJF91eseOTwyzc_X5fRmgLDzlGa2niFzykDQy-lYV2JXs794luE-KKK2FUWkAQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "offset_timestamp",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T01:00:00+01:00\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "Ynrl1I9Jruhdq6_69GcPFLuMVQDQJGasP1kcUI5CUPPMR8bVrIuGJ8og9WQqyjUVUkzrIBM7Toc4QoCWn4wpAg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "fractional_timestamp",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00.0Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "mANG_pqWni34BmC66pOvN_T_c6rFUxp35dsxJwHzRjhw2HlvtwUS01IKNJbvRCWsnyOOJ__1Y9e8sTCMOe3xAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "invalid_clock_skew_policy",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":60},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "4o-WkBdB6ExaO1MHOG7g576C8WhtRXNqs7vHFdq5OiiFuwfNIGqQLrX3p9a8AaeT7-BAqY8rNpYPeLYofSWqCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "boolean_clock_skew",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":false},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "EmmUcfj2zy9nyEuZrRQSpEa_C218So3XmYnarhT5i--_JdYnHtbYVqW2cgw7RC7F9rOQXwKshJ5Uh-NeHjDYAA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "changed_canonical_subject",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-012\"}"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "signed_noncanonical_whitespace",
+      "token": {
+        "raw_payload_json": "{\"entitlements\": [\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "AJT_Q_Tf0oI3VPCwFURAd62mrLhWthUumyHUg7OsPJCUiGCHGfE-iukgX21PswQu2_zOsQGLl_EV9z-3fQ5ZDA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_ALTERED_OR_NONCANONICAL_PAYLOAD"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "signed_reordered_keys",
+      "token": {
+        "raw_payload_json": "{\"schema_version\":\"plectarium.offline-license.v1\",\"license_id\":\"fixture-license-001\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"subject\":\"org-013\",\"product\":{\"family_id\":\"standalone-capability-family\",\"capability_id\":\"fixture-inspector\"},\"entitlements\":[\"inspect\"],\"issued_at\":\"2026-01-01T00:00:00Z\",\"not_before\":\"2026-01-10T12:30:00Z\",\"expires_at\":\"2026-02-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0}}",
+        "signature": "y7E8A230yrK4AXFpnCz1NTXsIgGjTa2g_Yn-WLPgRyN6pJ1LPIDjvncprrrlrs9ePUqDuOvG3XDX2IA22OFuCw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_ALTERED_OR_NONCANONICAL_PAYLOAD"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "signed_json_escape_alias",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-0\\u00313\"}",
+        "signature": "XKt1Y3-8hItQZSTYPLDS6C2yQAYYKlQXFXkTLc9z1NvrRs1aCgyEAi6g_rCHEtM4Nw-asSSVQLo1ceds5RkHCQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_ALTERED_OR_NONCANONICAL_PAYLOAD"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_domain_prefix",
+      "token": {
+        "signature": "_Pd9kvKb9rH0IUIztxi2uI8HUbU4xmu-Emw76K7Z7wKVS3qz4bkMtixGsLr8vlxueWrQ6dMfe_2xa4J2uP6yBQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        },
+        {
+          "fixture_key": "primary",
+          "valid": true,
+          "prefix": "plectarium.offline-license.v1 "
+        }
+      ]
+    },
+    {
+      "id": "corrupt_signature_byte",
+      "token": {
+        "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ez_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "short_signature",
+      "token": {
+        "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDY"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "malleable_s_plus_l",
+      "token": {
+        "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ef0qBX7rSa5uCB8yt62qNnc22UOagKgUa1pppMhLDYGA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "s_exactly_l",
+      "token": {
+        "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ht0_VcGmMSWNac96Le-d4UAAAAAAAAAAAAAAAAAAAAEA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "small_order_r",
+      "token": {
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAy_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "identity_r",
+      "token": {
+        "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAy_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "mixed_order_r",
+      "token": {
+        "signature": "lZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZky_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "noncanonical_r_y",
+      "token": {
+        "signature": "7f_______________________________________38y_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "negative_zero_r",
+      "token": {
+        "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAy_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "identity_public_key",
+      "pin_override": {
+        "issuer_id": "fixture-issuer",
+        "key_id": "key-1",
+        "fixture_key": "identity"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "identity",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "mixed_order_public_key",
+      "pin_override": {
+        "issuer_id": "fixture-issuer",
+        "key_id": "key-1",
+        "fixture_key": "mixed-order"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "mixed-order",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "identity_public_key_equation_valid",
+      "pin_override": {
+        "issuer_id": "fixture-issuer",
+        "key_id": "key-1",
+        "fixture_key": "identity"
+      },
+      "token": {
+        "signature": "uGJAn7XExBI98qv3RiuI8EGtNt1oZM6HL9VHK-NjxbEHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "identity",
+          "valid": false,
+          "openssl_valid": true
+        }
+      ]
+    },
+    {
+      "id": "identity_r_equation_valid",
+      "token": {
+        "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhgHhvbvUNL0V-Y0vO8ukRF7B9gS8uzn60Lg5OZ6Q-DA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false,
+          "openssl_valid": true
+        }
+      ]
+    },
+    {
+      "id": "mixed_order_public_key_equation_valid",
+      "pin_override": {
+        "issuer_id": "fixture-issuer",
+        "key_id": "key-1",
+        "fixture_key": "mixed-order-2l"
+      },
+      "token": {
+        "signature": "WGZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmaCvzz6me-DAfECh8yRAvr_iUNW0j1fEYHGTej72oa-CA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "mixed-order-2l",
+          "valid": false,
+          "openssl_valid": true
+        }
+      ]
+    },
+    {
+      "id": "padded_signature",
+      "token": {
+        "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA=="
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      }
+    },
+    {
+      "id": "nonzero_signature_pad_bits",
+      "token": {
+        "signature": "IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCB"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      }
+    },
+    {
+      "id": "missing_required_payload_field",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\"}",
+        "signature": "Zw-TmQvVAwWKjy0LixI2B1JK6jMHafXxWIiHSz8C4Xl_Li7WgFn3LlO0AKFqVPFHpn90H4JEzunrBaaNNe_YAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "unknown_payload_field",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"extension\":\"fixture\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "9a-xexyMuappBxS4L9mBN3IlK-GlSn84w_Jlmw6aKyACDOxhGXtkatYUvrPY87ymgcgzodRvF8nPGb9i25TrAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "unknown_nested_product_field",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"extra\":\"fixture\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "4IJhWrZpAmEO8GyJra4hArQDdMxT6LWJ_2SW0yf4pmTgpu4pztqMq_MopHnRR_6DPQMMyaIMj2H-mW-q26eaBA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "both_scope_namespaces",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"ecosystem\":\"plectarium\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "xc5qdm5IkblRTJq1PQkL-nKbYmaUeIw2f9eb6KiJJAVFev_4NyOCBEVHFVyHklYBdW7KqyFq8ajo7Kqu_ZvpDA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_envelope_schema",
+      "token": {
+        "schema_version": "plectarium.offline-license.v2"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNSUPPORTED_SCHEMA"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_payload_schema",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v2\",\"subject\":\"org-013\"}",
+        "signature": "-H6Zq7T3fm4kgKXD4SkHP_CFhpgwvnGGzoIQJxMipjRqDvz_eU9uoQudvfo60Twmp_d0n6Ut-W7_IbwjpSENAQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNSUPPORTED_SCHEMA"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "duplicate_payload_member",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\",\"subject\":\"org-013\"}",
+        "signature": "d-ImAXyEQ6wkq1Rlh6ctLl2ryyHi7Z0beHlv37AT6flEm8fOZAmK3p8NMDPV-DM1LxNHArAi_fs0VVz3DL7nAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "duplicate_nested_member",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0,\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "JshTudGLSUFWaz_bI0Fv9vt3L6xyFeMc_Il5eRzOCaZDgiJ1vHhdCpR8YaAwjvohDO9o_pk-TZ6D7qOdtBAqBw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "duplicate_entitlement",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\",\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "bCR4_ZOT0EOH3kAh9imXx7WU4VQtO2dm_8jiwcJeIm1c-HKtm627nH3SqciQ0SVccL4R5_fq5Otgo4wo_OYqDg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "unsorted_entitlements",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"render\",\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "JYeVKsMmWXsjOKtxv-vQ2cCOZbWxSxM5eze2EsZTRFU8Q-BSNCXpgmSq18oN3qGI1evMepDeM5qS-xy_1rC_Cw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "empty_entitlements",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "XF_EaVcfZroTf6FA8omGSvbTexrt0TWg3wPW1FMURlOjMhCXFCMrPmoU0dmQvp93g42EUSgpzoAoAHuVtdv7AA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "float_clock_skew",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0.0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "iRKDIcSdtLPMCpFENFLGa2Q8rrDoKEYPFTmSZV6YR0tATcrjjifU1QCyezFUqVd6y-ajalQwwZVqo29vSXnPDw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "nan_in_payload",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":NaN},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "w__fS-MYxdaQaxf5wkdPBtsbmj2kLPXngxmQesfnTfjGVr7796uTFyfch4U51wzkK6ArIDb6015-UFe6p6ZpBg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "duplicate_envelope_member",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\",\"schema_version\":\"plectarium.offline-license.v1\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "unknown_envelope_field",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\",\"public_key\":\"3600b13efcf700aace8bfe0be53a9a5cae68117fdd39c8506ee91fbe7c443523\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "missing_envelope_signature",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\",\"schema_version\":\"plectarium.offline-license.v1\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "payload_base64_padding",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ=\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "invalid_payload_utf8",
+      "raw_envelope_json": "{\"payload\":\"eyJ4Ijoi_yJ9\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "invalid_envelope_utf8",
+      "raw_envelope_hex": "7b2261223a22ff227d",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "product_precedes_expiry",
+      "request": {
+        "product": {
+          "ecosystem": "plectarium",
+          "capability_id": "fixture-inspector"
+        },
+        "now_utc": "2028-01-01T00:00:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_WRONG_PRODUCT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "entitlement_precedes_expiry",
+      "request": {
+        "entitlement": "render",
+        "now_utc": "2028-01-01T00:00:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MISSING_ENTITLEMENT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "signature_precedes_product",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"ecosystem\":\"plectarium\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_SIGNATURE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "id": "negative_zero_clock_skew",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":-0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "LxDGjRvA00yGkNBC01IAbM4RO1mUUWS78IBvLf9lzFbT-KBgeQQ_MjY9uVJQr0wqCTnHhhG1vUl7HMG-kN2-Cw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "utf8_bom_before_valid_envelope",
+      "raw_envelope_hex": "efbbbf7b227061796c6f6164223a2265794a6c626e52706447786c6257567564484d694f6c73696157357a6347566a64434a644c434a6c65484270636d567a58324630496a6f694d6a41794e6930774d6930784d4651784d6a6f7a4d446f774d466f694c434a7063334e315a575266595851694f6949794d4449324c5441784c544178564441774f6a41774f6a417757694973496d6c7a6333566c636c39705a434936496d5a7065485231636d557461584e7a64575679496977696132563558326c6b496a6f69613256354c5445694c434a7361574e6c626e4e6c58326c6b496a6f695a6d6c34644856795a53317361574e6c626e4e6c4c5441774d534973496d3576644639695a575a76636d55694f6949794d4449324c5441784c544577564445794f6a4d774f6a417757694973496d396d5a6d7870626d5666646d46736157527064486b694f6e73696257463458324e7362324e7258334e725a5864666332566a6232356b637949364d483073496e427962325231593351694f6e73695932467759574a7062476c30655639705a434936496d5a7065485231636d55746157357a6347566a64473979496977695a6d46746157783558326c6b496a6f6963335268626d5268624739755a53316a59584268596d6c73615852354c575a6862576c7365534a394c434a7a5932686c62574666646d567963326c7662694936496e42735a574e3059584a706457307562325a6d62476c755a53317361574e6c626e4e6c4c6e59784969776963335669616d566a64434936496d39795a7930774d544d696651222c22736368656d615f76657273696f6e223a22706c656374617269756d2e6f66666c696e652d6c6963656e73652e7631222c227369676e6174757265223a2249444b7272522d34617741456b3569526e41775675614c497763586e58674577733736616a394c64743845795f717236303147496a67726c2d346962344d5253633232554f61674b675561317070704d684c44594341227d",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "envelope_size_16384",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+      "expected": {
+        "valid": true,
+        "error_code": null
+      }
+    },
+    {
+      "id": "envelope_size_16385",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       ",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "pretty_reordered_envelope",
+      "raw_envelope_json": "{\n  \"schema_version\": \"plectarium.offline-license.v1\",\n  \"signature\": \"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\",\n  \"payload\": \"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\"\n}\n",
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "trailing_object_after_valid_envelope",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsImlzc3Vlcl9pZCI6ImZpeHR1cmUtaXNzdWVyIiwia2V5X2lkIjoia2V5LTEiLCJsaWNlbnNlX2lkIjoiZml4dHVyZS1saWNlbnNlLTAwMSIsIm5vdF9iZWZvcmUiOiIyMDI2LTAxLTEwVDEyOjMwOjAwWiIsIm9mZmxpbmVfdmFsaWRpdHkiOnsibWF4X2Nsb2NrX3NrZXdfc2Vjb25kcyI6MH0sInByb2R1Y3QiOnsiY2FwYWJpbGl0eV9pZCI6ImZpeHR1cmUtaW5zcGVjdG9yIiwiZmFtaWx5X2lkIjoic3RhbmRhbG9uZS1jYXBhYmlsaXR5LWZhbWlseSJ9LCJzY2hlbWFfdmVyc2lvbiI6InBsZWN0YXJpdW0ub2ZmbGluZS1saWNlbnNlLnYxIiwic3ViamVjdCI6Im9yZy0wMTMifQ\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}{}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      }
+    },
+    {
+      "id": "lone_surrogate_in_issued_at",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"\\ud800\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "Pjcp8uWy95OhKBgPCMJfdrPbM7acn39h99qQykc78KKwx9FjXc2jMzVsNsYUudaQwNnd9wUAWoO22Dvk5MBCCg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "invalid_utf8_in_issued_at",
+      "raw_envelope_json": "{\"payload\":\"eyJlbnRpdGxlbWVudHMiOlsiaW5zcGVjdCJdLCJleHBpcmVzX2F0IjoiMjAyNi0wMi0xMFQxMjozMDowMFoiLCJpc3N1ZWRfYXQiOiL_IiwiaXNzdWVyX2lkIjoiZml4dHVyZS1pc3N1ZXIiLCJrZXlfaWQiOiJrZXktMSIsImxpY2Vuc2VfaWQiOiJmaXh0dXJlLWxpY2Vuc2UtMDAxIiwibm90X2JlZm9yZSI6IjIwMjYtMDEtMTBUMTI6MzA6MDBaIiwib2ZmbGluZV92YWxpZGl0eSI6eyJtYXhfY2xvY2tfc2tld19zZWNvbmRzIjowfSwicHJvZHVjdCI6eyJjYXBhYmlsaXR5X2lkIjoiZml4dHVyZS1pbnNwZWN0b3IiLCJmYW1pbHlfaWQiOiJzdGFuZGFsb25lLWNhcGFiaWxpdHktZmFtaWx5In0sInNjaGVtYV92ZXJzaW9uIjoicGxlY3Rhcml1bS5vZmZsaW5lLWxpY2Vuc2UudjEiLCJzdWJqZWN0Ijoib3JnLTAxMyJ9\",\"schema_version\":\"plectarium.offline-license.v1\",\"signature\":\"mnfqfS1pyCNDDCRhwzx_AEFOlwtkWHMJvzi7qOU7pSZMqX5Od4v7qckUdhB148bWhLhbCKdKUb3zHhskOLbVBA\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "wrong_case_subject",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"Subject\":\"org-013\"}",
+        "signature": "gmm_LLsaZz_LTRuiDEvEui9MT64geFBdiyAIl1_kWYmB743dpmeDitoBz63prpb9M9wJx6oTeaqX5zPHw20pCw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "escaped_duplicate_subject",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"sub\\u006aect\":\"org-013\",\"subject\":\"org-013\"}",
+        "signature": "subtnxBPaNJ_lUbE2yeNBPy4bn7VEEAQ99HB-OcZGqrraj6GbIOYGw8sNS4Oy-tnWupC3NRJS8BbQOo3qFMiAQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "literal_angle_brackets_in_issued_at",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"<2026-01-01T00:00:00Z>\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "I_sv8K1zPVqrR7RYasNRH62CY_Mgk3zNfSVf5-KNR0ROgricHvDrVXGV81E_jMRHl-mSwvavalMX-pb2TsQGDg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "outer_schema_precedes_payload_base64",
+      "raw_envelope_json": "{\"payload\":\"!\",\"schema_version\":\"plectarium.offline-license.v2\",\"signature\":\"IDKrrR-4awAEk5iRnAwVuaLIwcXnXgEws76aj9Ldt8Ey_qr601GIjgrl-4ib4MRSc22UOagKgUa1pppMhLDYCA\"}",
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNSUPPORTED_SCHEMA"
+      }
+    },
+    {
+      "id": "payload_shape_precedes_inner_schema",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"extra\":0,\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v2\",\"subject\":\"org-013\"}",
+        "signature": "J68BWwqDPZOpK5t-6S9tfxn1U_hjW7ekcS4OMFRUzVVqYMIdT5TWhiW-XU4nY2qelQ1nX9NUDzWfmiKPn88sBw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "inner_schema_precedes_canonical_bytes",
+      "token": {
+        "raw_payload_json": " {\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v2\",\"subject\":\"org-013\"}",
+        "signature": "gx2y4hFTkkfKJDRrUN3erKx2bIYgxE2VLrk9XupviL0Eg5bI1Z-6vEXZc50q9g2iJ9gKOrf8h_figcqeEiozDA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNSUPPORTED_SCHEMA"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "canonical_bytes_precede_issuer_lookup",
+      "token": {
+        "raw_payload_json": " {\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"unpinned-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "jBELhE14EkTsL2MJwslMMTUvZMumcxK4A8DnGx607j49HuFW780wlagolyHSWbnNTi2YF4ARrgeIejYrqrlgCw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_ALTERED_OR_NONCANONICAL_PAYLOAD"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "issuer_lookup_precedes_signature_decoding",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"unpinned-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "!"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_UNKNOWN_ISSUER_OR_KEY"
+      }
+    },
+    {
+      "id": "product_precedes_missing_entitlement",
+      "request": {
+        "product": {
+          "capability_id": "other-tool",
+          "family_id": "standalone-capability-family"
+        },
+        "entitlement": "export"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_WRONG_PRODUCT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "missing_entitlement_precedes_bad_date",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-02-30T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "27nSNc1xtDKdTnmlY3i7camZy0fIbORlVIKwPrGeCEp4iirZ4tK2KTre48b-NOGg-J6iHdbbB6b7TFTXrk_nCQ"
+      },
+      "request": {
+        "entitlement": "export"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MISSING_ENTITLEMENT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "invalid_window_precedes_not_yet_valid",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-02-11T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "Tw00NBnCQ5UqJwYYDBfhT1OBiWDDwzqQZPFVONsTpQTJzRmxVoBUGGo4V-BnJVXb0PNCKYqlUOE2I6qqDLveDQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "subject_uppercase",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"Org-013\"}",
+        "signature": "RykXyPgEPpT6GZeBUVYtDGGcK-UMbl_hCFfdOSmzkUWd2Ol4Q3-B9hOM8ym9PWLcRF_SPTag1y83qvwXvxs1CQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "subject_length_65",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+        "signature": "aJt3WpDbfwytHnBfmkdUW8uhlporP2tpZzd9Wuj_I8_1_lTAZtUs0iQ7COftdKtZctg11imAF-iLQkTY5GkaBw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "subject_initial_dot",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\".org\"}",
+        "signature": "xQcwktCwX0TJ1dumm1NWZfi24pGP-0mAhw0weLAWBVW0sO6CiSStOo8bajqyCwrLUMra--IkqbCut_M0ZSefCw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "subject_trailing_lf",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\\n\"}",
+        "signature": "uDF1GfX1-1ODEaUTsPp7QJogAZ1uo29LjKJ7p5VKnNwZl2SzSxAbqUt8evLzp4yWVLHpcyA0lV0S5ZwuI9p_CQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "subject_length_64",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+        "signature": "S7KqdKgyoLl4dK8ZyRRZVtbYV6wRdGGVtDHNUJ1oC-skQ7gXoQl7xoea5QYrE61SKzE-jm8dUrMfkUWN4z8fCQ"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "entitlements_count_33",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"audit-00\",\"audit-01\",\"audit-02\",\"audit-03\",\"audit-04\",\"audit-05\",\"audit-06\",\"audit-07\",\"audit-08\",\"audit-09\",\"audit-10\",\"audit-11\",\"audit-12\",\"audit-13\",\"audit-14\",\"audit-15\",\"audit-16\",\"audit-17\",\"audit-18\",\"audit-19\",\"audit-20\",\"audit-21\",\"audit-22\",\"audit-23\",\"audit-24\",\"audit-25\",\"audit-26\",\"audit-27\",\"audit-28\",\"audit-29\",\"audit-30\",\"audit-31\",\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "a6vmoE5a0FtJj7EomAJjoUSBP-vdNfNvOptTnJtlxM_-ZracEvwpYKZrwhxY2hR5rmTdhoxTGqyvBkzkBWjCCQ"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "entitlements_count_32",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"audit-00\",\"audit-01\",\"audit-02\",\"audit-03\",\"audit-04\",\"audit-05\",\"audit-06\",\"audit-07\",\"audit-08\",\"audit-09\",\"audit-10\",\"audit-11\",\"audit-12\",\"audit-13\",\"audit-14\",\"audit-15\",\"audit-16\",\"audit-17\",\"audit-18\",\"audit-19\",\"audit-20\",\"audit-21\",\"audit-22\",\"audit-23\",\"audit-24\",\"audit-25\",\"audit-26\",\"audit-27\",\"audit-28\",\"audit-29\",\"audit-30\",\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "Zxoin7Io-PjCK7v5RneJcu9juahMKrN7B963gWN3nqQvTlXTh10IBVmiQxQNyZ8s3mjgb8NQP8_0rIEgrpBrDw"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "extra_offline_validity_member",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"extra\":0,\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "wjrccjw-7Ywofy8xxliA3rMXtl0a5NBxAO8rAJYTIx88-yUGZggFwr6MDUlFuxg5b0hNFbtm_MOrRN8wEnsJAw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MALFORMED_ENVELOPE"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "entitlement_prefix_only",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect-all\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "UteeIaKm-3vSnkmQ_XBxqF8NTWBdab59Ea8HjYQvXVyNfqKAtQOOKvlX1Xqiqa4xamn-n02yblqtsKOqzI9wCg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_MISSING_ENTITLEMENT"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "now_utc_missing_z",
+      "request": {
+        "now_utc": "2026-02-01T00:00:00"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "issued_at_leap_second",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01T23:59:60Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "QvPj_pOtYKnDsT2IGqHNzrKVGck0GU94smCe5d9adoFRVhlLm-U35PAPDkUWIJWuyHi6K8Y7bbclxMOVwNZVAg"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "issued_at_year_zero",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"0000-01-01T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "grrCbnUi8ObMlTrElrcj5cG6KKuH-yxt18sxvaisU4zc-0QKg68aX-IcHrik9npGJB3o_41GapHa5UA1QcWzDw"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "issued_at_lowercase",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-01-01t00:00:00z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "YLVFofRtUlhQLcDe0CFT8A5uZecfRPZoWGNcZpP7TNcY2vb09IEQxiv7Jln_ShBuJt2nWXq-uSJ6g8bpymFTAA"
+      },
+      "expected": {
+        "valid": false,
+        "error_code": "ERR_INVALID_VALIDITY_WINDOW"
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "gregorian_leap_day",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2028-02-29T12:00:00Z\",\"issued_at\":\"2028-02-29T12:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2028-02-29T12:00:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "9KN5A28VxtG_beZThYuyl1PhSVgzodkTCAN3d13E_a-pl1DoIHoiJyCwi4Mi6ebW6q88SVkVTGBtGl49KzLjAA"
+      },
+      "request": {
+        "now_utc": "2028-02-29T12:00:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "id": "issued_after_activation_and_now",
+      "token": {
+        "raw_payload_json": "{\"entitlements\":[\"inspect\"],\"expires_at\":\"2026-02-10T12:30:00Z\",\"issued_at\":\"2026-02-02T00:00:00Z\",\"issuer_id\":\"fixture-issuer\",\"key_id\":\"key-1\",\"license_id\":\"fixture-license-001\",\"not_before\":\"2026-01-10T12:30:00Z\",\"offline_validity\":{\"max_clock_skew_seconds\":0},\"product\":{\"capability_id\":\"fixture-inspector\",\"family_id\":\"standalone-capability-family\"},\"schema_version\":\"plectarium.offline-license.v1\",\"subject\":\"org-013\"}",
+        "signature": "u3TtXAYPi3LwZokx849e4ysizqEwu5Gtjg_Kx-PaJUHUyFIxdkFBEe35iIozJ29RbH-LvJWOgsxKQ4PV2KrwBA"
+      },
+      "expected": {
+        "valid": true,
+        "error_code": null
+      },
+      "signature_checks": [
+        {
+          "fixture_key": "primary",
+          "valid": true
+        }
+      ]
+    }
+  ]
+}

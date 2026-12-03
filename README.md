@@ -94,6 +94,11 @@ For CLI-first interfaces, language selection and zero-runtime-setup delivery,
 use the [interface, language, and packaging guidelines](docs/development/interface-language-and-packaging-guidelines.md)
 adopted locally under [DEC-0014](.agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md).
 
+For shared release workflow templates, the uniform archive and baseline CLI
+contract, and the optional offline Ed25519 license verifier specification and
+conformance vectors, use the [packaging and release index](docs/development/packaging-and-release/README.md)
+adopted locally under [DEC-0015](.agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md).
+
 See [family decisions, coverage and follow-up](docs/architecture/2026-09-26/README.md)
 for the 2026-09-26 local design pass. Adoption, implementation and qualification
 are recorded separately; existing schema versions and consumer pins are preserved.

@@ -32,6 +32,14 @@ or provenance requirements.
    under [DEC-0014](.agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md).
    This local family engineering guidance grants no new authority over packet
    contracts or independent owners' decisions.
+10. For shared release workflow templates, the uniform archive/CLI contract, and
+    the optional offline Ed25519 license verifier specification and public
+    conformance vectors, consult the [packaging and release index](docs/development/packaging-and-release/README.md)
+    under [DEC-0015](.agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md).
+    These are local family engineering templates and specifications; they grant
+    no publication, signing, naming, or licensing authority and keep
+    `standalone-capability-family-packet-v1/docs/future-shared-sdk-policy.md`
+    Deferred.
 
 ## Repository role and boundaries
 

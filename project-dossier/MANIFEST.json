@@ -5,7 +5,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/START_HERE.md",
-      "sha256": "8103c8fc6b0bbfc92514f6f4935cd65d1b009bfccfb6d2dabecef93d48098e20"
+      "sha256": "1336d61ff9f0bccb7d021764a9aecf41a1adb74f316d321578af6cc3a5e38437"
     },
     {
       "layer": "agent_harness",
@@ -131,6 +131,11 @@
       "layer": "agent_harness",
       "path": ".agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md",
       "sha256": "335430aa4a46a41743a353185577c778245cad33e4ad40c21a9f9320d96ecbd9"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md",
+      "sha256": "934e177ac0361599cc9258b7e6c21ef737ab05fd19e4b0d6100055a91501aa0f"
     },
     {
       "layer": "agent_harness",
@@ -294,6 +299,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0030-release-templates-and-offline-license-verifier.md",
+      "sha256": "108474956208caf53b1b21f6247d74f072f41fec384d427ffb7b55370be07e9c"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/evidence/README.md",
       "sha256": "68138e16a1146373c40e760402e3da10f90969c38f2bd6371cf72bbeaa25439a"
     },
@@ -414,6 +424,11 @@
     },
     {
       "layer": "agent_harness",
+      "path": ".agent/reviews/REV-0015-release-templates-and-offline-license-verifier.md",
+      "sha256": "d37cc9ec99201cb7df52483081434b76eb3bf7a6937e807065cb9a67c3fa832f"
+    },
+    {
+      "layer": "agent_harness",
       "path": ".agent/schema.json",
       "sha256": "941af3249b23df0409e064a89fa1e540efe7c8323ed9500da86bbc3dc03e4ed8"
     },
@@ -460,7 +475,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "031fa1244053c0e65b6527d5b74f0861ef685fe5b31e9d94837077690cb00166"
+      "sha256": "6b32e6818825483f26b81ead024de78ec4ce72785e3b915e472adc2f1efa6555"
     },
     {
       "layer": "agent_harness",
@@ -566,6 +581,11 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0020-cli-first-language-tiers-and-packaging.md",
       "sha256": "4b516db5ab93e3089438e7affc10d47f0b3f24e1bf4881965fbbddbd4d2175d8"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0021-release-templates-and-offline-license-verifier.md",
+      "sha256": "f9bc84176368c35630fa2ee318095b7779655bec2951bc047e74b49fb9983e58"
     },
     {
       "layer": "agent_harness",
@@ -680,7 +700,7 @@
     {
       "layer": "agent_harness",
       "path": "AGENTS.md",
-      "sha256": "725577bbf9933e7be65876aa02d9d93bc53c5669b15dcdfcb7301055ddf3e56f"
+      "sha256": "832f7f5a9134bb459359b8da05c851b7e47194338d9baa26884b6fde7d51064b"
     },
     {
       "layer": "project_source",
@@ -700,7 +720,7 @@
     {
       "layer": "project_source",
       "path": "README.md",
-      "sha256": "73c400668b24af22ec522328e4b9748df9b7ee2f879c90503f3fd1b0d97c26c0"
+      "sha256": "3be336416174d39e544996ee597e44675a8f508d5fbc25ee7d3de924c5eba03d"
     },
     {
       "layer": "project_source",
@@ -740,7 +760,72 @@
     {
       "layer": "project_source",
       "path": "docs/development/interface-language-and-packaging-guidelines.md",
-      "sha256": "c08627994e8f0656121d0fd6c0170576030c6f6b4b45b680953b317762808c8b"
+      "sha256": "e49f9bd32c6a36251478ee955a56f855fbb7f9fc37a846d65fa002f17dd36689"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/README.md",
+      "sha256": "bd983bd6a170f8d1cac440fbafbff95dd3f48153fbf1275d9e4bdf01ab55d449"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/archive-and-cli-contract.md",
+      "sha256": "ca445c4c80cdffaa0dcf13d77df4573395d2aa20d6adf2737726e3cc17f07950"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/license-verifier-vectors/README.md",
+      "sha256": "660feb71e4fdf1da76e46d8b19663a803e7449711a83d16de76ea2cd158a5be6"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/license-verifier-vectors/vectors.v1.json",
+      "sha256": "718bfc8401a5a738349a83df1f0e0f57fd7c8686c8d4c768ae75f6af8f8ae5cb"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/license-verifier-vectors/verify_vectors.py",
+      "sha256": "2b62f2aaf243c5ff46c04a8e231b3244b260d43c9bba0d5fd6fe0b376e3c3e99"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/offline-license-verifier-spec.md",
+      "sha256": "d07e9934b6c648a65b0a1bf605e2f10aeba282d633b0248dd846752d7d5e3f59"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/Containerfile.compiled.tmpl",
+      "sha256": "dfd06b2eeda5b6ccfbce3695ef064ac93da19787f62bd55dffb317c036192c06"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/Containerfile.python.tmpl",
+      "sha256": "60a8c535dc978af973b5a85311de1ba61ec57a258ad8b3e98843a9f52ec0c456"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/homebrew-formula-compiled.rb.tmpl",
+      "sha256": "d0b041163325aee71b76e590374545a9341fb1c21e25a726b2f61bddf8fbe605"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/homebrew-formula-python.rb.tmpl",
+      "sha256": "6b03c8acc4c095605e8ee8609db920ef177e8ef79af629334120b8ce06ede0aa"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/template-a-compiled-release.yml",
+      "sha256": "d30a49312a2e3df659f443d812d4157b1bb7c3056d4fceefb4e3ed49045f04f4"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/template-b-python-bundle-release.yml",
+      "sha256": "cfc99c91aa4e1502d9ac523801586a8f93c191c52bd160ce56d47e433f5cacf0"
+    },
+    {
+      "layer": "project_source",
+      "path": "docs/development/packaging-and-release/templates/verify-release-archive.sh",
+      "sha256": "f676e9197eb30e6ddc6c9974fec9679ed20ef568f833c464a105c2b9bc48f691"
     },
     {
       "layer": "project_source",
@@ -2333,10 +2418,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-12-03T13:43:32.186195+00:00",
-  "generation_id": "b513fefb479d1f76c207dba11f610a98",
+  "generated_on": "2026-12-03T20:11:23.532887+00:00",
+  "generation_id": "4ea942c01f18a98511a18f421806b7bc",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "8462177c850e5523d7f2a206a6fa6a6c80ecaf9a152993dba65a20716d82c384"
+  "source_fingerprint": "2a5c90f31bbbbb5b1f97ca837f2aa2a2434658b3c0dc5e72454fb3f63695420f"
 }

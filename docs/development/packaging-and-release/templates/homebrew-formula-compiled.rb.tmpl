@@ -1,0 +1,171 @@
+# >>> template notes (dropped when a release workflow renders this file)
+#
+# homebrew-formula-compiled.rb.tmpl - draft formula for a Template A (Rust or
+# Go) release archive.
+#
+# Authority: local family engineering template under DEC-0014.
+#   - Intended tap: the publisher-scoped tap plectarium/tap. That name is an
+#     intention, not a reservation: DEC-0008 FQ-004 is open, and this template
+#     creates no tap, repository or public name.
+#   - License slot: `license "<license_spdx>"` takes exactly ONE SPDX identifier,
+#     for example MIT or Apache-2.0, once the owner and a qualified legal/IP
+#     reviewer have selected terms (DEC-0009 FQ-012). Until then delete the
+#     line; Template A does that when license_spdx is empty. This template
+#     selects nothing.
+#     A compound expression is not a string in Homebrew. Template A refuses a
+#     license_spdx that holds AND, OR, WITH, a space, parentheses or a plus
+#     sign, because Homebrew writes those in its Ruby DSL, for example
+#       license any_of: ["MIT", "Apache-2.0"]
+#       license all_of: ["MIT", "BSD-3-Clause"]
+#       license "GPL-2.0-only" => { with: "Classpath-exception-2.0" }
+#     For such terms render the draft with license_spdx empty and write the
+#     stanza by hand.
+#   - A rendered formula is a draft build artifact. Committing it to a tap is an
+#     external publication that needs the owner's explicit authorization.
+#
+# Placeholders are written in angle brackets and replaced before use:
+#   <ToolClass>             formula class name (formula "my-tool" -> MyTool)
+#   <tool>                  executable name; the entry point is bin/<tool>
+#   <version>               release version, for example 1.2.3
+#   <description>           one line, at most 80 characters, no trailing period
+#   <homepage_url>          https URL of the capability's home page
+#   <license_spdx>          ONE SPDX identifier (see the license slot)
+#   <release_base_url>      https URL that the four archives are served under
+#   <sha256_darwin_arm64>   SHA-256 of <tool>-<version>-macos-arm64.tar.gz
+#   <sha256_darwin_x86_64>  SHA-256 of <tool>-<version>-macos-x86_64.tar.gz
+#   <sha256_linux_arm64>    SHA-256 of <tool>-<version>-linux-arm64.tar.gz
+#   <sha256_linux_x86_64>   SHA-256 of <tool>-<version>-linux-x86_64.tar.gz
+#
+# Two checks protect an install, and neither authenticates the publisher:
+#   - Homebrew checks the downloaded archive against the sha256 in this formula
+#     before it unpacks it.
+#   - `install` then checks the unpacked archive against its own SHA256SUMS, in
+#     both directions, with the Ruby standard library only: every listed file
+#     is present with its SHA-256, no file is unlisted, and nothing is a link
+#     or a special file. It runs before anything is moved to libexec, and so
+#     before Homebrew rewrites library install names in the keg on macOS. Check
+#     an archive against SHA256SUMS before installation, never the installed
+#     keg.
+#
+# The whole archive goes to libexec unchanged, so manifest.json stays where a
+# static consumer expects it: one level above the resolved executable.
+#
+# <<< template notes
+class <ToolClass> < Formula
+  desc "<description>"
+  homepage "<homepage_url>"
+  version "<version>"
+  license "<license_spdx>"
+
+  on_macos do
+    on_arm do
+      url "<release_base_url>/<tool>-<version>-macos-arm64.tar.gz"
+      sha256 "<sha256_darwin_arm64>"
+    end
+    on_intel do
+      url "<release_base_url>/<tool>-<version>-macos-x86_64.tar.gz"
+      sha256 "<sha256_darwin_x86_64>"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "<release_base_url>/<tool>-<version>-linux-arm64.tar.gz"
+      sha256 "<sha256_linux_arm64>"
+    end
+    on_intel do
+      url "<release_base_url>/<tool>-<version>-linux-x86_64.tar.gz"
+      sha256 "<sha256_linux_x86_64>"
+    end
+  end
+
+  def install
+    # Before anything is moved, and before Homebrew rewrites library install
+    # names in the keg: check the unpacked archive against its own SHA256SUMS,
+    # in both directions. Ruby standard library only; no external tool runs.
+    require "digest/sha2"
+    require "find"
+    if File.symlink?("SHA256SUMS") || !File.file?("SHA256SUMS")
+      raise "SHA256SUMS is missing or is not a regular file"
+    end
+    inventory = File.binread("SHA256SUMS")
+    raise "SHA256SUMS is empty or does not end with a newline" if inventory.empty? || !inventory.end_with?("\n")
+
+    listed = {}
+    inventory.chomp.split("\n", -1).each do |record|
+      digest = record[0, 64].to_s
+      path = record[66..-1].to_s
+      unsafe = path.empty? || path == "SHA256SUMS" || path.match?(/[\x00-\x1f\x7f\\]/n) ||
+               path.split("/", -1).any? { |part| ["", ".", ".."].include?(part) }
+      if !digest.match?(/\A[0-9a-f]{64}\z/) || record[64, 2] != "  " || unsafe || listed.key?(path)
+        raise "SHA256SUMS holds a malformed, unsafe or repeated record: #{record.inspect}"
+      end
+      listed[path] = digest
+    end
+
+    root_stat = File.lstat(".")
+    if !root_stat.directory? || root_stat.setuid? || root_stat.setgid?
+      raise "the staged archive root is not a plain directory or holds a set-id bit"
+    end
+
+    present = []
+    Find.find(".") do |entry|
+      next if entry == "."
+
+      path = entry[2..-1].b
+      stat = File.lstat(entry)
+      # Homebrew creates its own temporary HOME at ./.brew_home inside the build
+      # directory; prune it ONLY when it is genuinely Homebrew's HOME directory
+      # and not an archive-supplied file, link, or SHA256SUMS member.
+      if path == ".brew_home" && stat.directory? && !stat.setuid? && !stat.setgid? &&
+         ENV["HOME"] == File.expand_path(entry) && !listed.key?(path)
+        Find.prune
+      end
+      if stat.setuid? || stat.setgid?
+        raise "the archive holds a set-id file or directory: #{path.inspect}"
+      end
+      next if stat.directory?
+      if !stat.file? || stat.nlink != 1
+        raise "the archive holds a link or special file: #{path.inspect}"
+      end
+
+      present << path unless path == "SHA256SUMS"
+    end
+
+    unlisted = present - listed.keys
+    missing = listed.keys - present
+    raise "files that SHA256SUMS does not list: #{unlisted.first(5).map(&:inspect).join(", ")}" unless unlisted.empty?
+    raise "files that SHA256SUMS lists are missing: #{missing.first(5).map(&:inspect).join(", ")}" unless missing.empty?
+
+    listed.each do |path, digest|
+      raise "SHA-256 mismatch for #{path.inspect}" if Digest::SHA256.file(path).hexdigest != digest
+    end
+
+    # Keep the release layout intact: bin/<tool>, manifest.json, SHA256SUMS,
+    # LICENSE, and SKILL.md, THIRD_PARTY_NOTICES/ or SBOM.spdx.json when shipped.
+    libexec.install Dir["*"]
+    bin.install_symlink libexec/"bin/<tool>"
+    prefix.install_symlink libexec/"LICENSE"
+    prefix.install_symlink libexec/"THIRD_PARTY_NOTICES" if (libexec/"THIRD_PARTY_NOTICES").directory?
+  end
+
+  def caveats
+    <<~EOS
+      The release layout is installed unchanged under:
+        #{opt_libexec}
+      manifest.json there describes the release without running the tool.
+      SKILL.md is present only when the release qualified a skill.
+    EOS
+  end
+
+  test do
+    assert_equal "<tool> #{version}", shell_output("#{bin}/<tool> --version").chomp
+
+    doctor = JSON.parse(shell_output("#{bin}/<tool> doctor --json"))
+    assert_equal "plectarium.doctor.v1", doctor["schema_version"]
+    assert_equal "ok", doctor["status"]
+
+    discovered = JSON.parse(shell_output("#{bin}/<tool> discover --json"))
+    assert_equal JSON.parse((libexec/"manifest.json").read), discovered
+  end
+end

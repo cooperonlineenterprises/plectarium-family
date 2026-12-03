@@ -1,0 +1,2319 @@
+# Template A - compiled binary release (Rust and Go)
+#
+# Reusable GitHub Actions workflow (`on: workflow_call`). It builds one
+# self-contained executable per platform, assembles the uniform release archive
+# of ../archive-and-cli-contract.md, verifies every archive on a fresh native
+# runner, and prepares draft distribution artifacts. Publishing is off by
+# default.
+#
+# AUTHORITY AND GATES
+#   Local family engineering template under DEC-0014. It changes no byte, schema
+#   or pin of standalone-capability-family-packet-v1 and extracts no shared
+#   runtime (the shared SDK/framework policy stays Deferred). It selects no
+#   license (DEC-0009 FQ-012), provisions no signing key or trust root (DEC-0009
+#   FQ-005), reserves no public name, tap or registry (DEC-0008 FQ-004) and
+#   authorizes no publication. A run that publishes is an external effect that
+#   the capability owner must authorize explicitly.
+#
+# HOW A CAPABILITY REPOSITORY CONSUMES THIS FILE (exact pin, no coupling)
+#   This file lives under docs/, so GitHub cannot call it in place. The owner
+#   copies it to .github/workflows/ and copies the support files it reads
+#   (verify-release-archive.sh, homebrew-formula-compiled.rb.tmpl,
+#   Containerfile.compiled.tmpl) to `templates_dir`, all from ONE family commit.
+#   The pin is recorded twice and checked on every run:
+#     templates_source_commit   the 40-character family commit, as an input
+#     <templates_dir>/TEMPLATES.sha256   `sha256sum` records of the copied files
+#   TEMPLATES.sha256 MUST also hold a record for this workflow copy itself,
+#   named by its path as seen from `templates_dir` (with the defaults:
+#   ../workflows/template-a-compiled-release.yml). Preflight fails closed when
+#   that record is missing or does not match the file at `workflow_path`, so the
+#   workflow that runs is covered by the same pin as the files it reads. The
+#   record proves that the copy has not drifted since vendoring; that the
+#   recorded digests are the family's is checked once, at vendoring time,
+#   against the exact `templates_source_commit` (see ../README.md).
+#   A capability moves to a newer template only by its own commit, so no
+#   capability release ever waits on, or changes with, another repository.
+#
+#   Minimal caller, a dry run that publishes nothing and needs no secret:
+#     jobs:
+#       release:
+#         uses: ./.github/workflows/template-a-compiled-release.yml
+#         with:
+#           tool_name: example-tool
+#           language: rust
+#           version: 1.2.3
+#           bin_path: .
+#           manifest_path: packaging/manifest.json
+#           license_path: LICENSE
+#           third_party_notices_dir: packaging/THIRD_PARTY_NOTICES
+#           templates_source_commit: 0000000000000000000000000000000000000000
+#
+# LEAST PRIVILEGE AND RELEASE EVENTS
+#   - Every job runs with `contents: read` and nothing else. No job asks for a
+#     write scope or an OIDC token, so a caller never has to grant one. Each
+#     publishing step is carried only by a secret the owner passes on purpose.
+#     The release gate reads the remote tag with the read-only job token.
+#   - No build cache is read or written. A release build is a clean build, and a
+#     fork can therefore never poison a trusted cache.
+#   - POSITIVE EVENT ALLOWLIST. The jobs that sign, push an image, create the
+#     image index or publish a release run only for these caller events:
+#       workflow_dispatch
+#       push of a tag (github.ref starts with refs/tags/)
+#       release
+#     and only when github.event.pull_request is null. Every other event builds
+#     and verifies but can never sign or publish: pull_request,
+#     pull_request_target, issue_comment (whose payload carries no pull_request
+#     object, which is why a negative check alone is not enough), workflow_run,
+#     schedule, merge_group and a plain branch push are all outside the list.
+#     Each privileged job repeats the allowlist in its `if:` and again in shell.
+#   - TAG-COMMIT EQUALITY. The release tag is never created here. The release
+#     gate and the publish job read the tag from the remote and require its
+#     peeled commit to equal the commit this run built and verified. A run
+#     started from a tag must be started from the release tag itself.
+#   - Call this workflow only from events that check out trusted code. Do not
+#     call it from `pull_request_target`, and do not pass `secrets: inherit`.
+#   - Inputs reach shell steps through environment variables, never through
+#     inline expression expansion. List inputs are split into arrays, every
+#     element is checked against an allowlist, and nothing is expanded unquoted.
+#   - Release inputs (manifest, LICENSE, SKILL.md, notices, templates) are read
+#     from the checkout without following any symbolic link.
+#
+# ACTION PINS - the owner audits these in the consuming repository
+#   Each `uses:` is pinned to a full commit SHA. The SHAs below were read from
+#   the upstream tags on 2026-12-03. Before first use, and at every template
+#   update, confirm each SHA against the upstream repository and the owner's
+#   allow-list; a tag comment is not evidence.
+#     actions/checkout            3d3c42e5aac5ba805825da76410c181273ba90b1  v7.0.1
+#     actions/upload-artifact     cf430e030ddbb5b0abf93d22962f4752f3646cd9  v7.0.2
+#     actions/download-artifact   9000827ccba6bdab643e8b6fd33ac0654aef8333  v8.0.2
+#   No third-party action is used. Toolchains come from the runner image plus
+#   the repository's own pins: rust-toolchain.toml (or `rust_toolchain`) with
+#   Cargo.lock under --locked, and go.mod with go.sum under -mod=readonly.
+#   Runner labels are inputs because hosted images change; confirm that each
+#   label still exists and still carries rustup or Go, and that the Linux
+#   coordinating runner carries jq, git 2.31 or later, gh, Docker and ruby.
+#   Every artifact is downloaded by its exact name. No job uses a name pattern
+#   or merges artifacts.
+#
+# PLATFORMS AND LINKAGE (REV14-A3: only supported OS libraries, no installed runtime)
+#   linux-x86_64     x86_64-unknown-linux-musl  / GOOS=linux  GOARCH=amd64 CGO_ENABLED=0   fully static, audited
+#   linux-arm64      aarch64-unknown-linux-musl / GOOS=linux  GOARCH=arm64 CGO_ENABLED=0   fully static, audited
+#   macos-arm64      aarch64-apple-darwin       / GOOS=darwin GOARCH=arm64                 OS libraries only, audited
+#   macos-x86_64     x86_64-apple-darwin        / GOOS=darwin GOARCH=amd64                 OS libraries only, audited
+#   windows-x86_64   x86_64-pc-windows-msvc     / GOOS=windows GOARCH=amd64                static C runtime
+#   macOS supports no fully static executable (Apple QA1118), so the audit
+#   allows /usr/lib and /System/Library only. On Windows, Rust is built with
+#   +crt-static and Go with CGO_ENABLED=0, so only OS DLLs remain; this template
+#   does not inspect the import table, and the owner qualifies that leg.
+#
+# VERIFICATION AND THE OFFLINE CLAIM (what each leg does and does not prove)
+#   Every platform gets a host leg: a fresh native runner, a stripped
+#   environment, PATH=/usr/bin:/bin and verify-release-archive.sh --run-cli.
+#   That is a clean-PATH host smoke test. It does NOT deny network access, so
+#   it is no evidence that the tool works offline.
+#   A Linux leg additionally runs the network-denied container qualification
+#   when `clean_host_image` is set: the same verifier inside a container with
+#   --network none and a read-only root. Only that run is offline evidence.
+#   Each leg records which of the two ran in its receipt, the summary names
+#   it, and the workflow output `network_denied_verification` says all, partial
+#   or none. With `require_network_denied_verify: true` the plan fails closed
+#   for any platform that has no network-denied environment here (macOS and
+#   Windows) and nothing is signed or published without that evidence.
+#   The verifier runs `discover --json` once and compares that captured output
+#   with the shipped manifest.json; no job repeats that comparison.
+#   The skill drift check runs on every platform, against that platform's
+#   shipped executable and SKILL.md.
+#
+# RELEASE SET (what may be signed or published)
+#   `qualify` accepts the archives only when every planned platform recorded a
+#   passing receipt and the receipt's archive name and SHA-256 equal the
+#   assembled archive. It then fixes the set by the SHA-256 of ARCHIVES.sha256.
+#   Each later job re-checks the downloaded files against that value and
+#   refuses any extra, missing or altered file.
+#
+# ARCHIVE-LEVEL SIGNING HOOK (optional, off by default)
+#   With `sign_archive: true` the `sign` job runs the owner's `sign_command`
+#   after verification and before any publication. Nothing is pushed to a
+#   registry and no release is created until it has succeeded. The hook gets:
+#     RELEASE_ARCHIVES_DIR   the archives, ARCHIVES.sha256 (digest of each final
+#                            archive), RELEASE-IDENTITY.txt and
+#                            inventories/<archive>.SHA256SUMS
+#     RELEASE_IDENTITY_FILE  RELEASE-IDENTITY.txt: schema, repository, tool,
+#                            version, commit and the SHA-256 of ARCHIVES.sha256
+#     ARCHIVES_SHA256_FILE   ARCHIVES.sha256
+#     RELEASE_REPOSITORY, RELEASE_TOOL, RELEASE_VERSION, RELEASE_COMMIT_SHA
+#     SIGNATURE_OUTPUT_DIR   where it must write at least one non-empty regular
+#                            file, flat, with plain names
+#     SIGNING_KEY_REF        the `signing_key_ref` secret (a key reference such
+#                            as a KMS URI is preferable to key material). The
+#                            job fails closed when it is empty.
+#   The owner's `sign_verify_command` then runs WITHOUT the secret and with the
+#   same variables. It must exit 0 only when the signature or attestation is
+#   valid for exactly that repository, tool, version and commit and for the
+#   exact bytes of ARCHIVES_SHA256_FILE. The job proves that this check can
+#   fail: it runs the command again with an altered RELEASE_COMMIT_SHA and with
+#   an altered ARCHIVES.sha256, and both runs must exit non-zero. A signing
+#   request with no `sign_verify_command` fails at preflight.
+#   This authenticates the release artifact for distribution only. It is not
+#   the capability-result trust of DEC-0009 FQ-005, which stays with each
+#   consumer's own policy. The template holds no key, names no signer and
+#   chooses no trust root. A keyless or OIDC-based scheme needs permissions this
+#   template never requests; run it in the caller's own job on these artifacts.
+
+name: Template A - compiled binary release
+
+on:
+  workflow_call:
+    inputs:
+      tool_name:
+        description: "Executable name. The archive entry point is bin/<tool_name> (bin/<tool_name>.exe on Windows)."
+        required: true
+        type: string
+      language:
+        description: "Implementation language: rust or go."
+        required: true
+        type: string
+      version:
+        description: "Release version, MAJOR.MINOR.PATCH with an optional -prerelease. `--version` must print '<tool_name> <version>'."
+        required: true
+        type: string
+      bin_path:
+        description: "Directory of the executable's source: the Rust binary crate (holding Cargo.toml) or the Go main package. Use '.' for the repository root."
+        required: true
+        type: string
+      manifest_path:
+        description: "Static manifest.json to ship. It must be readable without running the tool, and `discover --json` must emit the same object."
+        required: true
+        type: string
+      license_path:
+        description: "The owner's LICENSE file. The slot is required; this template selects no terms (DEC-0009 FQ-012)."
+        required: true
+        type: string
+      templates_source_commit:
+        description: "Full 40-character family repository commit that the vendored templates were copied from."
+        required: true
+        type: string
+      templates_dir:
+        description: "Directory holding the vendored support files and TEMPLATES.sha256."
+        required: false
+        type: string
+        default: ".github/packaging"
+      workflow_path:
+        description: "Repository path of this vendored workflow file. TEMPLATES.sha256 must hold its record, named as seen from templates_dir."
+        required: false
+        type: string
+        default: ".github/workflows/template-a-compiled-release.yml"
+      skill_path:
+        description: "Optional SKILL.md. Shipped only when this is set and skill_drift_check_command passes on every platform."
+        required: false
+        type: string
+        default: ""
+      skill_drift_check_command:
+        description: "Repository-provided command that fails on any drift between SKILL.md and the built CLI. It runs once per platform and receives PLECTARIUM_TOOL_BIN and PLECTARIUM_SKILL_PATH, both inside that platform's unpacked archive. Required with skill_path."
+        required: false
+        type: string
+        default: ""
+      third_party_notices_dir:
+        description: "Directory of third-party notices from the owner's rights inventory, copied to THIRD_PARTY_NOTICES/. Regular files and directories only."
+        required: false
+        type: string
+        default: ""
+      bundles_third_party_code:
+        description: "True when the executable contains third-party code (linked crates or modules count). Then third_party_notices_dir is mandatory. Set false only for an executable with no third-party component."
+        required: false
+        type: boolean
+        default: true
+      platforms:
+        description: "Platforms to build, separated by spaces or newlines. Each must be one of macos-arm64, macos-x86_64, linux-x86_64, linux-arm64, windows-x86_64."
+        required: false
+        type: string
+        default: "macos-arm64 macos-x86_64 linux-x86_64 linux-arm64 windows-x86_64"
+      runner_macos_arm64:
+        description: "Runner label for macos-arm64."
+        required: false
+        type: string
+        default: "macos-15"
+      runner_macos_x86_64:
+        description: "Runner label for macos-x86_64."
+        required: false
+        type: string
+        default: "macos-15-intel"
+      runner_linux_x86_64:
+        description: "Runner label for linux-x86_64 and for the coordinating jobs."
+        required: false
+        type: string
+        default: "ubuntu-24.04"
+      runner_linux_arm64:
+        description: "Runner label for linux-arm64."
+        required: false
+        type: string
+        default: "ubuntu-24.04-arm"
+      runner_windows_x86_64:
+        description: "Runner label for windows-x86_64."
+        required: false
+        type: string
+        default: "windows-2022"
+      rust_toolchain:
+        description: "Exact Rust toolchain, for example 1.91.0. Empty uses the repository's rust-toolchain.toml, which must then exist."
+        required: false
+        type: string
+        default: ""
+      cargo_bin_name:
+        description: "Cargo binary target name when it differs from tool_name."
+        required: false
+        type: string
+        default: ""
+      cargo_extra_args:
+        description: "Extra cargo build flags from this allowlist only: --no-default-features, --all-features, --offline, --frozen, --features <names>, --package <name> (also -F, -p and the = forms). Every token is checked; nothing else is accepted."
+        required: false
+        type: string
+        default: ""
+      go_ldflags:
+        description: "Extra Go linker settings, as '-X importpath.name=value' pairs only, for example -X main.version=1.2.3. No other linker flag is accepted."
+        required: false
+        type: string
+        default: ""
+      linux_build_packages:
+        description: "Distribution packages to install on Linux build legs, separated by spaces, for example musl-tools when a crate compiles C. Each must be a plain package name. Empty installs nothing."
+        required: false
+        type: string
+        default: ""
+      macos_deployment_target:
+        description: "Oldest macOS release the Rust executables must run on."
+        required: false
+        type: string
+        default: "11.0"
+      generate_sbom:
+        description: "Ship SBOM.spdx.json. Requires sbom_command."
+        required: false
+        type: boolean
+        default: false
+      sbom_command:
+        description: "Owner command that writes an SPDX JSON document to $SBOM_OUTPUT using an exactly pinned generator. This template pins no generator."
+        required: false
+        type: string
+        default: ""
+      sign_archive:
+        description: "Run the owner's archive-level signing hook. Requires sign_command, sign_verify_command and the signing_key_ref secret. Runs only for an allowlisted release event."
+        required: false
+        type: boolean
+        default: false
+      sign_command:
+        description: "Owner command for the signing hook (see the header for its contract)."
+        required: false
+        type: string
+        default: ""
+      sign_verify_command:
+        description: "Owner command that exits 0 only when the signature or attestation in $SIGNATURE_OUTPUT_DIR is valid for exactly RELEASE_REPOSITORY, RELEASE_TOOL, RELEASE_VERSION and RELEASE_COMMIT_SHA and for the exact bytes of $ARCHIVES_SHA256_FILE. It runs without the signing secret. Required with sign_archive."
+        required: false
+        type: string
+        default: ""
+      publish_release:
+        description: "Create a GitHub release with the archives. Requires the release_token secret and an existing remote tag at the built commit. Runs only for an allowlisted release event."
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: "Existing tag to publish under. Empty means v<version>. The tag is never created here; its commit must equal the commit this run builds."
+        required: false
+        type: string
+        default: ""
+      release_draft:
+        description: "Create the release as a draft, so that a person still has to publish it."
+        required: false
+        type: boolean
+        default: true
+      release_base_url:
+        description: "Base URL the archives are served under, used by the draft formula. Empty means this repository's release download URL for release_tag."
+        required: false
+        type: string
+        default: ""
+      homebrew_formula_name:
+        description: "Render a draft Homebrew formula with this name. Needs all four macOS and Linux platforms. Nothing is pushed to a tap."
+        required: false
+        type: string
+        default: ""
+      homebrew_description:
+        description: "Formula description: one line, at most 80 characters."
+        required: false
+        type: string
+        default: ""
+      homepage_url:
+        description: "https home page URL for the formula."
+        required: false
+        type: string
+        default: ""
+      license_spdx:
+        description: "The owner's SPDX license for the formula and the image label. With homebrew_formula_name it must be ONE SPDX identifier such as MIT or Apache-2.0: a compound expression (AND, OR, WITH) needs Homebrew's Ruby DSL and is not rendered. Leave empty until terms are selected (DEC-0009 FQ-012); nothing is guessed."
+        required: false
+        type: string
+        default: ""
+      oci_image_ref:
+        description: "Build an OCI image for each Linux platform under this repository reference without a tag, for example ghcr.io/plectarium/example-tool. An intended name only (DEC-0008 FQ-004)."
+        required: false
+        type: string
+        default: ""
+      oci_runtime_base:
+        description: "Runtime base image pinned by digest (name@sha256:...). Required with oci_image_ref."
+        required: false
+        type: string
+        default: ""
+      oci_verify_base:
+        description: "Small POSIX userland image pinned by digest, used only to verify the archive during the image build. Required with oci_image_ref."
+        required: false
+        type: string
+        default: ""
+      push_oci_image:
+        description: "Push the images and a multi-platform index. Requires oci_registry_username, the oci_registry_token secret and an existing remote tag at the built commit. Runs only for an allowlisted release event, and only after the signing hook when sign_archive is true."
+        required: false
+        type: boolean
+        default: false
+      oci_registry_username:
+        description: "Registry user name for the push."
+        required: false
+        type: string
+        default: ""
+      clean_host_image:
+        description: "Optional digest-pinned image with a POSIX userland. Linux legs then run the network-denied container qualification inside it: no network, read-only root. Without it no leg denies network access."
+        required: false
+        type: string
+        default: ""
+      require_network_denied_verify:
+        description: "Fail closed unless every planned platform passes the network-denied container qualification. Needs clean_host_image and Linux platforms only: this template has no network-denied environment on macOS or Windows runners."
+        required: false
+        type: boolean
+        default: false
+      artifact_retention_days:
+        description: "Retention of the build artifacts in days."
+        required: false
+        type: number
+        default: 7
+    secrets:
+      signing_key_ref:
+        description: "Owner-provisioned signing key reference for the signing hook. Read only by the hook step of the sign job."
+        required: false
+      release_token:
+        description: "Owner-provisioned token allowed to create a release in this repository. Read only by the publish job."
+        required: false
+      oci_registry_token:
+        description: "Owner-provisioned registry token. Read only by the gated push jobs."
+        required: false
+    outputs:
+      release_tag:
+        description: "Tag a release would be published under."
+        value: ${{ jobs.plan.outputs.release_tag }}
+      archive_digests:
+        description: "JSON object mapping each verified archive file name to its SHA-256."
+        value: ${{ jobs.qualify.outputs.archive_digests }}
+      archives_sha256:
+        description: "SHA-256 of ARCHIVES.sha256, the value that fixes the verified release set."
+        value: ${{ jobs.qualify.outputs.archives_sha256 }}
+      network_denied_verification:
+        description: "all, partial or none: how many planned platforms passed the network-denied container qualification. A host leg alone never denies network access."
+        value: ${{ jobs.qualify.outputs.network_denied }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TOOL_NAME: ${{ inputs.tool_name }}
+  LANGUAGE: ${{ inputs.language }}
+  RELEASE_VERSION: ${{ inputs.version }}
+  BIN_PATH: ${{ inputs.bin_path }}
+  MANIFEST_PATH: ${{ inputs.manifest_path }}
+  LICENSE_PATH: ${{ inputs.license_path }}
+  TEMPLATES_SOURCE_COMMIT: ${{ inputs.templates_source_commit }}
+  TEMPLATES_DIR: ${{ inputs.templates_dir }}
+  WORKFLOW_PATH: ${{ inputs.workflow_path }}
+  SKILL_PATH: ${{ inputs.skill_path }}
+  SKILL_DRIFT_CHECK_COMMAND: ${{ inputs.skill_drift_check_command }}
+  THIRD_PARTY_NOTICES_DIR: ${{ inputs.third_party_notices_dir }}
+  BUNDLES_THIRD_PARTY_CODE: ${{ inputs.bundles_third_party_code }}
+  PLATFORMS: ${{ inputs.platforms }}
+  RUST_TOOLCHAIN: ${{ inputs.rust_toolchain }}
+  CARGO_BIN_NAME: ${{ inputs.cargo_bin_name }}
+  CARGO_EXTRA_ARGS: ${{ inputs.cargo_extra_args }}
+  GO_LDFLAGS: ${{ inputs.go_ldflags }}
+  LINUX_BUILD_PACKAGES: ${{ inputs.linux_build_packages }}
+  MACOS_DEPLOYMENT_TARGET: ${{ inputs.macos_deployment_target }}
+  GENERATE_SBOM: ${{ inputs.generate_sbom }}
+  SBOM_COMMAND: ${{ inputs.sbom_command }}
+  SIGN_ARCHIVE: ${{ inputs.sign_archive }}
+  SIGN_COMMAND: ${{ inputs.sign_command }}
+  SIGN_VERIFY_COMMAND: ${{ inputs.sign_verify_command }}
+  PUBLISH_RELEASE: ${{ inputs.publish_release }}
+  RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+  RELEASE_DRAFT: ${{ inputs.release_draft }}
+  RELEASE_BASE_URL: ${{ inputs.release_base_url }}
+  HOMEBREW_FORMULA_NAME: ${{ inputs.homebrew_formula_name }}
+  HOMEBREW_DESCRIPTION: ${{ inputs.homebrew_description }}
+  HOMEPAGE_URL: ${{ inputs.homepage_url }}
+  LICENSE_SPDX: ${{ inputs.license_spdx }}
+  OCI_IMAGE_REF: ${{ inputs.oci_image_ref }}
+  OCI_RUNTIME_BASE: ${{ inputs.oci_runtime_base }}
+  OCI_VERIFY_BASE: ${{ inputs.oci_verify_base }}
+  PUSH_OCI_IMAGE: ${{ inputs.push_oci_image }}
+  OCI_REGISTRY_USERNAME: ${{ inputs.oci_registry_username }}
+  CLEAN_HOST_IMAGE: ${{ inputs.clean_host_image }}
+  REQUIRE_NETWORK_DENIED_VERIFY: ${{ inputs.require_network_denied_verify }}
+  IS_PULL_REQUEST: ${{ github.event.pull_request != null }}
+  # The positive release-event allowlist, as one value for summaries and for
+  # the shell re-check. The `if:` of every privileged job spells it out again.
+  RELEASE_EVENT_ALLOWED: ${{ github.event.pull_request == null && (github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))) }}
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Validate inputs, check the template pin and enforce the release gates
+  #    before any build minute is spent.
+  # ---------------------------------------------------------------------------
+  plan:
+    name: Plan and preflight gates
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      oci_matrix: ${{ steps.plan.outputs.oci_matrix }}
+      platform_list: ${{ steps.plan.outputs.platform_list }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      source_commit: ${{ steps.plan.outputs.source_commit }}
+      source_date_epoch: ${{ steps.plan.outputs.source_date_epoch }}
+    steps:
+      - name: Check out the capability repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate inputs, the template pin and the release gates
+        id: plan
+        env:
+          RUNNER_MACOS_ARM64: ${{ inputs.runner_macos_arm64 }}
+          RUNNER_MACOS_X86_64: ${{ inputs.runner_macos_x86_64 }}
+          RUNNER_LINUX_X86_64: ${{ inputs.runner_linux_x86_64 }}
+          RUNNER_LINUX_ARM64: ${{ inputs.runner_linux_arm64 }}
+          RUNNER_WINDOWS_X86_64: ${{ inputs.runner_windows_x86_64 }}
+          # Where the workflow file that defines this job comes from, when the
+          # server reports it. Empty on servers without these properties.
+          JOB_WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
+          JOB_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          JOB_WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # No pathname expansion anywhere in this step.
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template A preflight::$*"; exit 1; }
+          matches() { [[ "$1" =~ $2 ]]; }
+          pinned() { matches "$1" '^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$'; }
+          # Split a list input on blanks and newlines into `items`. `read` splits
+          # on IFS only: it expands no pattern and runs nothing.
+          split_list() { items=(); IFS=$' \t\n' read -r -d '' -a items <<<"$1" || true; }
+          # A repository-relative path of plain components, none of which is a
+          # symbolic link, so nothing read through it can leave the checkout.
+          relative() {
+            local label=$1 path=$2 walk='' part
+            local -a parts=()
+            case "$path" in
+              '' | /* | -* | *..* | *\\* | *[[:cntrl:]]*) fail "$label must be a repository-relative path without '..': '$path'" ;;
+            esac
+            IFS=/ read -r -a parts <<<"$path"
+            for part in ${parts[@]+"${parts[@]}"}; do
+              case "$part" in '' | .) continue ;; esac
+              walk="${walk:+$walk/}$part"
+              [ ! -L "$walk" ] || fail "$label passes through a symbolic link ($walk). Release inputs are read from the checkout only."
+            done
+          }
+          regular() { [ -f "$2" ] && [ ! -L "$2" ] || fail "$1 is not a regular file: $2"; }
+          # The path with its empty and '.' components removed.
+          plain() {
+            local out='' part
+            local -a parts=()
+            IFS=/ read -r -a parts <<<"$1"
+            for part in ${parts[@]+"${parts[@]}"}; do
+              case "$part" in '' | .) ;; *) out="${out:+$out/}$part" ;; esac
+            done
+            printf '%s' "$out"
+          }
+          # Path of file $2 as seen from directory $1. Both passed `relative`,
+          # so component arithmetic is exact.
+          seen_from() {
+            local -a from=() to=()
+            local i=0 n out=''
+            IFS=/ read -r -a from <<<"$(plain "$1")"
+            IFS=/ read -r -a to <<<"$(plain "$2")"
+            while [ "$i" -lt "${#from[@]}" ] && [ "$i" -lt $((${#to[@]} - 1)) ] && [ "${from[$i]}" = "${to[$i]}" ]; do
+              i=$((i + 1))
+            done
+            n=$i
+            while [ "$n" -lt "${#from[@]}" ]; do out="../$out"; n=$((n + 1)); done
+            n=$i
+            while [ "$n" -lt "${#to[@]}" ]; do
+              out="$out${to[$n]}"
+              n=$((n + 1))
+              [ "$n" -ge "${#to[@]}" ] || out="$out/"
+            done
+            printf '%s' "$out"
+          }
+
+          matches "$TOOL_NAME" '^[a-z0-9][a-z0-9._-]{0,63}$' || fail "tool_name must match [a-z0-9][a-z0-9._-]{0,63}"
+          matches "$RELEASE_VERSION" '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.]+)?$' || fail "version must be MAJOR.MINOR.PATCH with an optional -prerelease"
+          case "$LANGUAGE" in rust | go) ;; *) fail "language must be rust or go" ;; esac
+          matches "$TEMPLATES_SOURCE_COMMIT" '^[0-9a-f]{40}$' || fail "templates_source_commit must be a full 40-character commit SHA"
+          if matches "$TEMPLATES_SOURCE_COMMIT" '^0{40}$'; then
+            fail "templates_source_commit is the all-zero example value; record the real family commit"
+          fi
+          relative bin_path "$BIN_PATH"
+          relative manifest_path "$MANIFEST_PATH"
+          relative license_path "$LICENSE_PATH"
+          relative templates_dir "$TEMPLATES_DIR"
+          relative workflow_path "$WORKFLOW_PATH"
+          [ -z "$SKILL_PATH" ] || relative skill_path "$SKILL_PATH"
+          [ -z "$THIRD_PARTY_NOTICES_DIR" ] || relative third_party_notices_dir "$THIRD_PARTY_NOTICES_DIR"
+          matches "$RUST_TOOLCHAIN" '^([A-Za-z0-9][A-Za-z0-9._-]*)?$' || fail "rust_toolchain holds unexpected characters"
+          matches "$CARGO_BIN_NAME" '^([A-Za-z0-9_][A-Za-z0-9_-]*)?$' || fail "cargo_bin_name holds unexpected characters"
+          matches "$MACOS_DEPLOYMENT_TARGET" '^[0-9]+([.][0-9]+){0,2}$' || fail "macos_deployment_target must look like 11.0"
+
+          # List inputs: split into arrays and check every element. The build
+          # legs repeat these checks before they use a value.
+          split_list "$LINUX_BUILD_PACKAGES"
+          for item in ${items[@]+"${items[@]}"}; do
+            matches "$item" '^[a-z0-9][a-z0-9+.-]*$' || fail "linux_build_packages: '$item' is not a plain package name ([a-z0-9][a-z0-9+.-]*)"
+          done
+          expect=''
+          split_list "$CARGO_EXTRA_ARGS"
+          for item in ${items[@]+"${items[@]}"}; do
+            if [ -n "$expect" ]; then
+              matches "$item" '^[A-Za-z0-9_][A-Za-z0-9_,/.+@-]*$' || fail "cargo_extra_args: '$item' is not a plain value for $expect"
+              expect=''
+              continue
+            fi
+            case "$item" in
+              --no-default-features | --all-features | --offline | --frozen) ;;
+              --features | -F | --package | -p) expect=$item ;;
+              --features=* | --package=*) matches "${item#*=}" '^[A-Za-z0-9_][A-Za-z0-9_,/.+@-]*$' || fail "cargo_extra_args: '$item' does not carry a plain value" ;;
+              *) fail "cargo_extra_args: '$item' is not on the allowlist (--no-default-features, --all-features, --offline, --frozen, --features, -F, --package, -p)" ;;
+            esac
+          done
+          [ -z "$expect" ] || fail "cargo_extra_args: $expect needs a value"
+          expect=''
+          split_list "$GO_LDFLAGS"
+          for item in ${items[@]+"${items[@]}"}; do
+            if [ -n "$expect" ]; then
+              matches "$item" '^[A-Za-z0-9_./-]+[.][A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9._:/@+-]*$' || fail "go_ldflags: '$item' is not importpath.name=value"
+              expect=''
+            elif [ "$item" = -X ]; then
+              expect=-X
+            else
+              fail "go_ldflags accepts only '-X importpath.name=value' pairs; got '$item'"
+            fi
+          done
+          [ -z "$expect" ] || fail "go_ldflags: -X needs importpath.name=value"
+
+          # The checkout must be the event commit. Every later job builds,
+          # verifies, signs or publishes exactly this commit.
+          source_commit=$(git rev-parse 'HEAD^{commit}')
+          [ "$source_commit" = "$GITHUB_SHA" ] || fail "the checkout is at $source_commit, not at the event commit $GITHUB_SHA"
+
+          # Exact pin: the vendored support files AND this workflow file must
+          # match their recorded digests.
+          [ -d "$BIN_PATH" ] || fail "bin_path is not a directory: $BIN_PATH"
+          [ -d "$TEMPLATES_DIR" ] || fail "templates_dir is not a directory: $TEMPLATES_DIR"
+          record="$TEMPLATES_DIR/TEMPLATES.sha256"
+          [ -f "$record" ] && [ ! -L "$record" ] || fail "missing $record (the pin record of the vendored templates)"
+          if grep -q -v -E '^[0-9a-f]{64}  [A-Za-z0-9._/-]+$' "$record"; then
+            fail "TEMPLATES.sha256 may hold only '<sha256><two spaces><path>' records"
+          fi
+          (cd "$TEMPLATES_DIR" && sha256sum --check --strict TEMPLATES.sha256) || fail "vendored templates differ from TEMPLATES.sha256"
+          regular workflow_path "$WORKFLOW_PATH"
+          workflow_record=$(seen_from "$TEMPLATES_DIR" "$WORKFLOW_PATH")
+          needed=(verify-release-archive.sh "$workflow_record")
+          [ -z "$HOMEBREW_FORMULA_NAME" ] || needed+=(homebrew-formula-compiled.rb.tmpl)
+          [ -z "$OCI_IMAGE_REF" ] || needed+=(Containerfile.compiled.tmpl)
+          for file in "${needed[@]}"; do
+            regular "vendored template" "$TEMPLATES_DIR/$file"
+            digest=$(sha256sum <"$TEMPLATES_DIR/$file" | cut -c1-64)
+            [ "$(grep -c -F -x -e "$digest  $file" "$record")" = 1 ] ||
+              fail "TEMPLATES.sha256 must hold exactly one matching record '<sha256>  $file'. The record for the workflow file itself is required: add it as '$workflow_record'."
+          done
+          # When the server says which workflow file defines this job, it must
+          # be the file whose digest was just checked, at this commit.
+          if [ -n "$JOB_WORKFLOW_REPOSITORY" ] && [ "$JOB_WORKFLOW_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
+            fail "this workflow runs from $JOB_WORKFLOW_REPOSITORY, not from this repository. Vendor it and call it as ./$WORKFLOW_PATH so the pin covers the file that runs."
+          fi
+          if [ -n "$JOB_WORKFLOW_FILE_PATH" ] && [ "$(plain "$JOB_WORKFLOW_FILE_PATH")" != "$(plain "$WORKFLOW_PATH")" ]; then
+            fail "this workflow runs from $JOB_WORKFLOW_FILE_PATH, but workflow_path names $WORKFLOW_PATH. Set workflow_path to the file that runs."
+          fi
+          if [ -n "$JOB_WORKFLOW_SHA" ] && [ "$JOB_WORKFLOW_SHA" != "$source_commit" ]; then
+            fail "this workflow runs from commit $JOB_WORKFLOW_SHA, but the pin was checked at $source_commit"
+          fi
+          if [ -z "$JOB_WORKFLOW_FILE_PATH" ]; then
+            if [ "${GITHUB_ACTIONS:-}" = true ]; then
+              fail "GitHub Actions did not report job.workflow_file_path; refusing to continue without verifying which reusable workflow file actually ran."
+            else
+              echo "::notice::Local dry-run outside GitHub Actions: checked the pin for the declared workflow_path ($WORKFLOW_PATH)."
+            fi
+          fi
+
+          # Release gates. Each one fails closed.
+          regular license_path "$LICENSE_PATH"
+          [ -s "$LICENSE_PATH" ] || fail "license_path is empty. LICENSE carries the owner's selected terms; this template selects none (DEC-0009 FQ-012)."
+          regular manifest_path "$MANIFEST_PATH"
+          jq -e 'type == "object"' "$MANIFEST_PATH" >/dev/null || fail "manifest_path is not a JSON object: $MANIFEST_PATH"
+          if [ "$BUNDLES_THIRD_PARTY_CODE" = true ] && [ -z "$THIRD_PARTY_NOTICES_DIR" ]; then
+            fail "bundles_third_party_code is true, so third_party_notices_dir is required. Redistributing third-party code needs the completed per-source rights inventory and notices (DEC-0009 FQ-012)."
+          fi
+          if [ -n "$THIRD_PARTY_NOTICES_DIR" ]; then
+            [ -d "$THIRD_PARTY_NOTICES_DIR" ] || fail "third_party_notices_dir is not a directory: $THIRD_PARTY_NOTICES_DIR"
+            [ -z "$(cd "$THIRD_PARTY_NOTICES_DIR" && find . -mindepth 1 ! -type f ! -type d -print -quit)" ] ||
+              fail "third_party_notices_dir holds a symbolic link or a special file. Only regular files and directories are copied."
+            [ -n "$(cd "$THIRD_PARTY_NOTICES_DIR" && find . -type f -size +0c -print -quit)" ] ||
+              fail "third_party_notices_dir holds no non-empty file: $THIRD_PARTY_NOTICES_DIR"
+          fi
+          if [ -n "$SKILL_PATH" ]; then
+            regular skill_path "$SKILL_PATH"
+            [ -s "$SKILL_PATH" ] || fail "skill_path is empty: $SKILL_PATH"
+            [ -n "$SKILL_DRIFT_CHECK_COMMAND" ] || fail "skill_path needs skill_drift_check_command. A skill ships only after a drift check against the built CLI passes on every platform."
+          fi
+          if [ "$GENERATE_SBOM" = true ] && [ -z "$SBOM_COMMAND" ]; then fail "generate_sbom needs sbom_command"; fi
+          if [ "$SIGN_ARCHIVE" = true ]; then
+            [ -n "$SIGN_COMMAND" ] || fail "sign_archive needs sign_command"
+            [ -n "$SIGN_VERIFY_COMMAND" ] || fail "sign_archive needs sign_verify_command. A signature that this run cannot check against the release identity is never published."
+          fi
+          if [ -n "$CLEAN_HOST_IMAGE" ]; then pinned "$CLEAN_HOST_IMAGE" || fail "clean_host_image must be pinned as name@sha256:<digest>"; fi
+
+          # Platform matrix. Every element must be an exact member of the list.
+          split_list "$PLATFORMS"
+          platforms=(${items[@]+"${items[@]}"})
+          [ "${#platforms[@]}" -gt 0 ] || fail "platforms is empty"
+          matrix='[]'
+          oci_matrix='[]'
+          seen=' '
+          for platform in "${platforms[@]}"; do
+            exe=''
+            oci_arch=''
+            case "$platform" in
+              macos-arm64) runner=$RUNNER_MACOS_ARM64 rust=aarch64-apple-darwin goos=darwin goarch=arm64 ;;
+              macos-x86_64) runner=$RUNNER_MACOS_X86_64 rust=x86_64-apple-darwin goos=darwin goarch=amd64 ;;
+              linux-x86_64) runner=$RUNNER_LINUX_X86_64 rust=x86_64-unknown-linux-musl goos=linux goarch=amd64 oci_arch=amd64 ;;
+              linux-arm64) runner=$RUNNER_LINUX_ARM64 rust=aarch64-unknown-linux-musl goos=linux goarch=arm64 oci_arch=arm64 ;;
+              windows-x86_64) runner=$RUNNER_WINDOWS_X86_64 rust=x86_64-pc-windows-msvc goos=windows goarch=amd64 exe=.exe ;;
+              *) fail "unsupported platform: '$platform' (allowed: macos-arm64 macos-x86_64 linux-x86_64 linux-arm64 windows-x86_64)" ;;
+            esac
+            case "$seen" in *" $platform "*) fail "platform listed twice: $platform" ;; esac
+            seen="$seen$platform "
+            [ -n "$runner" ] || fail "no runner label for $platform"
+            matrix=$(jq -c --arg platform "$platform" --arg runner "$runner" --arg rust "$rust" --arg goos "$goos" \
+              --arg goarch "$goarch" --arg exe "$exe" \
+              '. + [{platform: $platform, runner: $runner, rust_target: $rust, goos: $goos, goarch: $goarch, exe: $exe}]' <<<"$matrix")
+            if [ -n "$oci_arch" ]; then
+              oci_matrix=$(jq -c --arg platform "$platform" --arg runner "$runner" --arg arch "$oci_arch" \
+                '. + [{platform: $platform, runner: $runner, oci_arch: $arch}]' <<<"$oci_matrix")
+            fi
+          done
+          platform_list=$(jq -c -n '$ARGS.positional' --args "${platforms[@]}")
+
+          # Offline evidence. Only the Linux container leg denies network access.
+          if [ "$REQUIRE_NETWORK_DENIED_VERIFY" = true ]; then
+            [ -n "$CLEAN_HOST_IMAGE" ] || fail "require_network_denied_verify needs clean_host_image: only the container qualification denies network access"
+            for platform in "${platforms[@]}"; do
+              case "$platform" in
+                linux-*) ;;
+                *) fail "require_network_denied_verify cannot be met for $platform: this template has no network-denied environment on macOS or Windows runners. Release that platform from a run that does not require it, or qualify it by the owner's own means." ;;
+              esac
+            done
+          fi
+
+          # Distribution artifacts are drafts; their names are intended names only.
+          if [ -n "$LICENSE_SPDX" ]; then
+            allowed_spdx='^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|MPL-2\.0|GPL-2\.0-only|GPL-2\.0-or-later|GPL-3\.0-only|GPL-3\.0-or-later|LGPL-2\.1-only|LGPL-2\.1-or-later|LGPL-3\.0-only|LGPL-3\.0-or-later|AGPL-3\.0-only|AGPL-3\.0-or-later|Unlicense|0BSD|BSL-1\.0|CC0-1\.0|Zlib|PostgreSQL|EPL-2\.0|EUPL-1\.2|Parity-7\.0\.0|PolyForm-Noncommercial-1\.0\.0|PolyForm-Small-Business-1\.0\.0|LicenseRef-[A-Za-z0-9.-]+)$'
+            if ! matches "$LICENSE_SPDX" "$allowed_spdx"; then
+              fail "license_spdx '$LICENSE_SPDX' is not a recognized single SPDX identifier. Pass a canonical single identifier (for example MIT or Apache-2.0) or LicenseRef-<id>, or leave license_spdx empty until terms are chosen (DEC-0009 FQ-012). Compound expressions need Homebrew's Ruby DSL (any_of:, all_of:, with:)."
+            fi
+          fi
+          if [ -n "$HOMEBREW_FORMULA_NAME" ]; then
+            matches "$HOMEBREW_FORMULA_NAME" '^[a-z][a-z0-9-]{0,63}$' || fail "homebrew_formula_name must match [a-z][a-z0-9-]{0,63}"
+            matches "$HOMEBREW_DESCRIPTION" '^[A-Za-z0-9][A-Za-z0-9 ,()/+-]{0,78}[A-Za-z0-9)]$' || fail "homebrew_description must be 2-80 characters of [A-Za-z0-9 ,()/+-] without a trailing period"
+            matches "$HOMEPAGE_URL" '^https://[A-Za-z0-9._~/-]+$' || fail "homepage_url must be an https URL"
+            matches "$RELEASE_BASE_URL" '^(https://[A-Za-z0-9._~/-]+)?$' || fail "release_base_url must be an https URL"
+            for platform in macos-arm64 macos-x86_64 linux-arm64 linux-x86_64; do
+              case "$seen" in *" $platform "*) ;; *) fail "homebrew_formula_name needs $platform in platforms" ;; esac
+            done
+          fi
+          if [ -n "$OCI_IMAGE_REF" ]; then
+            matches "$OCI_IMAGE_REF" '^[a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+$' || fail "oci_image_ref must be registry/repository without a tag or digest"
+            pinned "$OCI_RUNTIME_BASE" || fail "oci_runtime_base must be pinned as name@sha256:<digest>"
+            pinned "$OCI_VERIFY_BASE" || fail "oci_verify_base must be pinned as name@sha256:<digest>"
+            [ "$oci_matrix" != '[]' ] || fail "oci_image_ref needs at least one Linux platform"
+          fi
+          if [ "$PUSH_OCI_IMAGE" = true ]; then
+            [ -n "$OCI_IMAGE_REF" ] || fail "push_oci_image needs oci_image_ref"
+            matches "$OCI_REGISTRY_USERNAME" '^[A-Za-z0-9][A-Za-z0-9._@-]*$' || fail "push_oci_image needs a plain oci_registry_username"
+          fi
+
+          release_tag="${RELEASE_TAG_INPUT:-v$RELEASE_VERSION}"
+          matches "$release_tag" '^[A-Za-z0-9][A-Za-z0-9._/-]*$' || fail "release_tag holds unexpected characters"
+
+          {
+            echo "matrix=$matrix"
+            echo "oci_matrix=$oci_matrix"
+            echo "platform_list=$platform_list"
+            echo "release_tag=$release_tag"
+            echo "source_commit=$source_commit"
+            echo "source_date_epoch=$(git log -1 --format=%ct)"
+          } >>"$GITHUB_OUTPUT"
+
+          {
+            echo "### Template A plan: $TOOL_NAME $RELEASE_VERSION ($LANGUAGE)"
+            echo "- Commit \`$source_commit\`; release tag \`$release_tag\` (never created by this workflow)."
+            echo "- Family templates pinned at \`$TEMPLATES_SOURCE_COMMIT\`; the vendored copies and this workflow file (\`$workflow_record\`) match \`TEMPLATES.sha256\`."
+            echo "- Platforms: ${platforms[*]}"
+            echo "- sign_archive=$SIGN_ARCHIVE, publish_release=$PUBLISH_RELEASE (draft=$RELEASE_DRAFT), push_oci_image=$PUSH_OCI_IMAGE"
+            if [ "$RELEASE_EVENT_ALLOWED" != true ]; then
+              echo "- Event \`$GITHUB_EVENT_NAME\` on \`$GITHUB_REF\` is outside the release-event allowlist (workflow_dispatch, tag push, release; never a pull request): signing and every publication step are skipped whatever the inputs say."
+            fi
+            if [ -n "$CLEAN_HOST_IMAGE" ]; then
+              echo "- Offline evidence: Linux legs run the network-denied container qualification. Host legs are clean-PATH smoke tests and deny no network access."
+            else
+              echo "- Offline evidence: NONE in this run. No clean_host_image is set, so every leg is a clean-PATH host smoke test that denies no network access."
+            fi
+            echo "- This run selects no license, provisions no key and reserves no public name."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 2. Release gate. Runs first for any request to sign, push or publish, and
+  #    only for an allowlisted release event. It reads the release tag from the
+  #    remote and requires it to point at the commit this run builds.
+  # ---------------------------------------------------------------------------
+  release-gate:
+    name: Release gate (event allowlist and tag-commit equality)
+    needs: plan
+    if: >-
+      ${{ (inputs.sign_archive || inputs.publish_release || inputs.push_oci_image)
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 5
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+      SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+    steps:
+      - name: Check the event and compare the remote tag with the built commit
+        env:
+          # The job token with contents: read. It only reads the tag.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A release gate::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] && [ "$RELEASE_EVENT_ALLOWED" = true ] || fail "pull request runs never sign or publish"
+          [ "$GITHUB_SHA" = "$SOURCE_COMMIT" ] || fail "the event commit $GITHUB_SHA is not the planned commit $SOURCE_COMMIT"
+          case "$GITHUB_REF" in
+            refs/tags/*)
+              [ "$GITHUB_REF" = "refs/tags/$RELEASE_TAG" ] ||
+                fail "this run was started from tag '${GITHUB_REF#refs/tags/}', but the release tag is '$RELEASE_TAG'. Start the run from the release tag or pass release_tag."
+              ;;
+          esac
+
+          # The peeled commit of the remote tag, read from the server and not
+          # from a checkout. An annotated tag is listed twice; its ^{} line is
+          # the commit it finally points at. Empty output means no such tag.
+          remote_tag_commit() {
+            local listing peeled direct
+            listing=$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+              git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$1" "refs/tags/$1^{}") || return 1
+            peeled=$(awk -v ref="refs/tags/$1^{}" '$2 == ref { print $1 }' <<<"$listing")
+            direct=$(awk -v ref="refs/tags/$1" '$2 == ref { print $1 }' <<<"$listing")
+            printf '%s' "${peeled:-$direct}"
+          }
+          remote=$(remote_tag_commit "$RELEASE_TAG") || fail "could not read tag '$RELEASE_TAG' from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if [ -z "$remote" ]; then
+            fail "tag '$RELEASE_TAG' does not exist on the remote. Create and push it at $SOURCE_COMMIT first; nothing is signed or published without a remote tag pointing at the built commit."
+          elif [ "$remote" != "$SOURCE_COMMIT" ]; then
+            fail "remote tag '$RELEASE_TAG' points at commit $remote, but this run builds $SOURCE_COMMIT. Nothing is signed or published for a commit other than the tagged one."
+          fi
+          {
+            echo "### Release gate"
+            echo "- Event \`$GITHUB_EVENT_NAME\` on \`$GITHUB_REF\` is on the release-event allowlist."
+            echo "- Remote tag \`$RELEASE_TAG\` points at the built commit \`$SOURCE_COMMIT\`."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 3. Build one self-contained executable per platform on a native runner.
+  #    The macOS legs run these steps with bash 3.2.
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: plan
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    outputs:
+      bin_macos_arm64: ${{ steps.record.outputs.bin_macos_arm64 }}
+      bin_macos_x86_64: ${{ steps.record.outputs.bin_macos_x86_64 }}
+      bin_linux_x86_64: ${{ steps.record.outputs.bin_linux_x86_64 }}
+      bin_linux_arm64: ${{ steps.record.outputs.bin_linux_arm64 }}
+      bin_windows_x86_64: ${{ steps.record.outputs.bin_windows_x86_64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      RUST_TARGET: ${{ matrix.rust_target }}
+      TARGET_GOOS: ${{ matrix.goos }}
+      TARGET_GOARCH: ${{ matrix.goarch }}
+      EXE_SUFFIX: ${{ matrix.exe }}
+      SOURCE_DATE_EPOCH: ${{ needs.plan.outputs.source_date_epoch }}
+    steps:
+      - name: Check out the capability repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the declared Linux build packages
+        if: ${{ runner.os == 'Linux' && inputs.linux_build_packages != '' }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A build::$*"; exit 1; }
+          # An array of checked package names, expanded quoted after `--`, so a
+          # value can be neither split again nor read as an option.
+          packages=()
+          IFS=$' \t\n' read -r -d '' -a packages <<<"$LINUX_BUILD_PACKAGES" || true
+          [ "${#packages[@]}" -gt 0 ] || exit 0
+          allowed='^[a-z0-9][a-z0-9+.-]*$'
+          for package in "${packages[@]}"; do
+            [[ "$package" =~ $allowed ]] || fail "linux_build_packages: '$package' is not a plain package name"
+          done
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends -- "${packages[@]}"
+
+      - name: Build with Cargo (locked)
+        if: ${{ inputs.language == 'rust' }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A build::$*"; exit 1; }
+          # cargo_extra_args as an array of allowlisted tokens. A value token
+          # may hold feature or package names only, so no token can carry a
+          # path, a configuration or a command.
+          tokens=()
+          IFS=$' \t\n' read -r -d '' -a tokens <<<"$CARGO_EXTRA_ARGS" || true
+          cargo_args=()
+          value='^[A-Za-z0-9_][A-Za-z0-9_,/.+@-]*$'
+          expect=''
+          for token in ${tokens[@]+"${tokens[@]}"}; do
+            if [ -n "$expect" ]; then
+              [[ "$token" =~ $value ]] || fail "cargo_extra_args: '$token' is not a plain value for $expect"
+              expect=''
+            else
+              case "$token" in
+                --no-default-features | --all-features | --offline | --frozen) ;;
+                --features | -F | --package | -p) expect=$token ;;
+                --features=* | --package=*) [[ "${token#*=}" =~ $value ]] || fail "cargo_extra_args: '$token' does not carry a plain value" ;;
+                *) fail "cargo_extra_args: '$token' is not on the allowlist" ;;
+              esac
+            fi
+            cargo_args+=("$token")
+          done
+          [ -z "$expect" ] || fail "cargo_extra_args: $expect needs a value"
+          name='^[A-Za-z0-9_][A-Za-z0-9_-]*$'
+          bin_name="${CARGO_BIN_NAME:-$TOOL_NAME}"
+          [[ "$bin_name" =~ $name ]] || fail "the Cargo binary name '$bin_name' holds unexpected characters; pass cargo_bin_name"
+
+          work="${RUNNER_TEMP//\\//}"
+          mkdir -p "$work/out"
+          cd -- "./$BIN_PATH"
+          if [ -n "$RUST_TOOLCHAIN" ]; then
+            toolchain='^[A-Za-z0-9][A-Za-z0-9._-]*$'
+            [[ "$RUST_TOOLCHAIN" =~ $toolchain ]] || fail "rust_toolchain holds unexpected characters"
+            rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+            export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"
+          else
+            ws="${GITHUB_WORKSPACE//\\//}"
+            if [ ! -f rust-toolchain.toml ] && [ ! -f rust-toolchain ] && [ ! -f "$ws/rust-toolchain.toml" ] && [ ! -f "$ws/rust-toolchain" ]; then
+              fail "Pin the Rust toolchain: commit rust-toolchain.toml or pass rust_toolchain."
+            fi
+            # rustup 1.28 and later installs the toolchain file's toolchain when
+            # asked without an argument; earlier versions install it on first use.
+            rustup toolchain install --no-self-update || true
+          fi
+          rustup target add "$RUST_TARGET"
+          rustup show active-toolchain
+          case "$RUST_TARGET" in
+            *-windows-msvc) export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static" ;;
+            *-apple-darwin) export MACOSX_DEPLOYMENT_TARGET="$MACOS_DEPLOYMENT_TARGET" ;;
+          esac
+          export CARGO_TARGET_DIR="$work/cargo-target"
+          cargo build --release --locked --target "$RUST_TARGET" --bin "$bin_name" ${cargo_args[@]+"${cargo_args[@]}"}
+          cp "$CARGO_TARGET_DIR/$RUST_TARGET/release/$bin_name$EXE_SUFFIX" "$work/out/$TOOL_NAME$EXE_SUFFIX"
+
+      - name: Build with Go (CGO disabled, read-only modules)
+        if: ${{ inputs.language == 'go' }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A build::$*"; exit 1; }
+          # go_ldflags is rebuilt from checked '-X importpath.name=value' pairs.
+          # No token holds a blank or a quote, so the linker reads back exactly
+          # these pairs and no other flag.
+          tokens=()
+          IFS=$' \t\n' read -r -d '' -a tokens <<<"$GO_LDFLAGS" || true
+          setting='^[A-Za-z0-9_./-]+[.][A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9._:/@+-]*$'
+          ldflags='-s -w -buildid='
+          expect=''
+          for token in ${tokens[@]+"${tokens[@]}"}; do
+            if [ -n "$expect" ]; then
+              [[ "$token" =~ $setting ]] || fail "go_ldflags: '$token' is not importpath.name=value"
+              ldflags="$ldflags -X $token"
+              expect=''
+            elif [ "$token" = -X ]; then
+              expect=-X
+            else
+              fail "go_ldflags accepts only '-X importpath.name=value' pairs; got '$token'"
+            fi
+          done
+          [ -z "$expect" ] || fail "go_ldflags: -X needs importpath.name=value"
+
+          work="${RUNNER_TEMP//\\//}"
+          mkdir -p "$work/out"
+          cd -- "./$BIN_PATH"
+          export CGO_ENABLED=0 GOOS="$TARGET_GOOS" GOARCH="$TARGET_GOARCH"
+          export GOFLAGS="-mod=readonly -trimpath -buildvcs=false"
+          # The go and toolchain lines of go.mod select the exact toolchain.
+          go version
+          go build -ldflags "$ldflags" -o "$work/out/$TOOL_NAME$EXE_SUFFIX" .
+
+      - name: Audit dynamic linkage
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP//\\//}"
+          bin="$work/out/$TOOL_NAME$EXE_SUFFIX"
+          [ -s "$bin" ] || { echo "::error::no executable was built at $bin"; exit 1; }
+          case "$PLATFORM" in
+            linux-*)
+              kind=$(file -b "$bin")
+              case "$kind" in
+                *"statically linked"* | *"static-pie linked"*) echo "static: $kind" ;;
+                *) echo "::error::$PLATFORM executable is not statically linked: $kind"; exit 1 ;;
+              esac
+              ;;
+            macos-*)
+              # No fully static executable exists on macOS (Apple QA1118); only
+              # libraries that ship with the OS may be linked dynamically. A
+              # failing otool fails the step: the audit never passes unread.
+              otool -L "$bin" >"$work/otool.txt"
+              tail -n +2 "$work/otool.txt" | awk '{ print $1 }' >"$work/dylibs.txt"
+              cat "$work/dylibs.txt"
+              [ -s "$work/dylibs.txt" ] || { echo "::error::otool listed no library for $bin; the audit cannot be read"; exit 1; }
+              if grep -v -E '^(/usr/lib/|/System/Library/)' "$work/dylibs.txt"; then
+                echo "::error::$PLATFORM executable links a library that does not ship with macOS (listed above)"
+                exit 1
+              fi
+              ;;
+            windows-*)
+              # Parse the PE32/PE32+ import directory directly without executing
+              # the binary and verify every imported DLL is a supported Windows OS DLL.
+              python3 -I -B - "$bin" <<'PYPE'
+          import re, struct, sys
+          from pathlib import Path
+
+          data = Path(sys.argv[1]).read_bytes()
+          def fail(msg):
+              sys.exit("::error::Windows PE import audit failed: " + msg)
+          if len(data) < 0x40 or data[:2] != b"MZ":
+              fail("missing MZ header")
+          pe_off = struct.unpack_from("<I", data, 0x3C)[0]
+          if data[pe_off:pe_off + 4] != b"PE\0\0":
+              fail("missing PE signature")
+          _mach, nsec, _ts, _sym, _nsym, opt_size, _chars = struct.unpack_from("<HHIIIHH", data, pe_off + 4)
+          opt_off = pe_off + 24
+          magic = struct.unpack_from("<H", data, opt_off)[0]
+          if magic == 0x20B:
+              image_base = struct.unpack_from("<Q", data, opt_off + 24)[0]
+              num_dirs = struct.unpack_from("<I", data, opt_off + 108)[0]
+              dd_off = opt_off + 112
+          elif magic == 0x10B:
+              image_base = struct.unpack_from("<I", data, opt_off + 28)[0]
+              num_dirs = struct.unpack_from("<I", data, opt_off + 92)[0]
+              dd_off = opt_off + 96
+          else:
+              fail(f"unsupported PE optional header magic 0x{magic:x}")
+          imp_rva, imp_size = struct.unpack_from("<II", data, dd_off + 8) if num_dirs > 1 else (0, 0)
+          delay_rva, delay_size = struct.unpack_from("<II", data, dd_off + 104) if num_dirs > 13 else (0, 0)
+          sections = []
+          sec_off = opt_off + opt_size
+          for i in range(nsec):
+              _name, vsize, vaddr, rsize, roff = struct.unpack_from("<8sIIII", data, sec_off + i * 40)
+              sections.append((vaddr, max(vsize, rsize), roff, rsize))
+          def rva_to_off(rva):
+              for vaddr, span, roff, rsize in sections:
+                  if vaddr <= rva < vaddr + span:
+                      off = roff + (rva - vaddr)
+                      if off < roff + rsize and off < len(data):
+                          return off
+              return None
+          dlls = []
+          if imp_rva and imp_size:
+              off = rva_to_off(imp_rva)
+              if off is None:
+                  fail("import directory RVA is outside mapped sections")
+              while off + 20 <= len(data):
+                  orig, _ts, _fwd, name_rva, ft = struct.unpack_from("<IIIII", data, off)
+                  if orig == 0 and name_rva == 0 and ft == 0:
+                      break
+                  noff = rva_to_off(name_rva)
+                  if noff is None:
+                      fail("import DLL name RVA is outside mapped sections")
+                  end = data.index(b"\0", noff)
+                  dlls.append(data[noff:end].decode("ascii"))
+                  off += 20
+          if delay_rva and delay_size:
+              off = rva_to_off(delay_rva)
+              if off is None:
+                  fail("delay-import directory RVA is outside mapped sections")
+              while off + 32 <= len(data):
+                  attrs, name_field, hmod, iat, dint, _biat, _uiat, _ts = struct.unpack_from("<IIIIIIII", data, off)
+                  if attrs == 0 and name_field == 0 and hmod == 0 and iat == 0 and dint == 0:
+                      break
+                  name_rva = name_field if (attrs & 1) else (name_field - image_base)
+                  noff = rva_to_off(name_rva)
+                  if noff is None:
+                      fail("delay-import DLL name address is outside mapped sections")
+                  end = data.index(b"\0", noff)
+                  dlls.append(data[noff:end].decode("ascii"))
+                  off += 32
+          OS_DLLS = {
+              "advapi32.dll", "bcrypt.dll", "bcryptprimitives.dll", "combase.dll",
+              "crypt32.dll", "gdi32.dll", "iphlpapi.dll", "kernel32.dll",
+              "kernelbase.dll", "ncrypt.dll", "netapi32.dll", "ntdll.dll",
+              "ole32.dll", "oleaut32.dll", "powrprof.dll", "psapi.dll",
+              "rpcrt4.dll", "secur32.dll", "shell32.dll", "shlwapi.dll",
+              "ucrtbase.dll", "user32.dll", "userenv.dll", "version.dll",
+              "winmm.dll", "ws2_32.dll",
+          }
+          OS_PREFIX = re.compile(r"^(api|ext)-ms-win-[a-z0-9-]+\.dll$")
+          bad = [d for d in dlls if d.lower() not in OS_DLLS and not OS_PREFIX.match(d.lower())]
+          for d in dlls:
+              print(d)
+          if bad:
+              fail("non-OS DLL imports found: " + ", ".join(bad))
+          PYPE
+              ;;
+          esac
+
+      - name: Record the executable's digest
+        id: record
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP//\\//}"
+          bin="$work/out/$TOOL_NAME$EXE_SUFFIX"
+          # The artifact must hold this one file and nothing else.
+          count=$(find "$work/out" -mindepth 1 | wc -l | tr -d ' ')
+          [ "$count" = 1 ] && [ -f "$bin" ] && [ ! -L "$bin" ] || { echo "::error::the build output must be exactly one regular file, $TOOL_NAME$EXE_SUFFIX"; exit 1; }
+          if command -v sha256sum >/dev/null 2>&1; then digest=$(sha256sum <"$bin" | cut -c1-64); else digest=$(shasum -a 256 <"$bin" | cut -c1-64); fi
+          hex='^[0-9a-f]{64}$'
+          [[ "$digest" =~ $hex ]] || { echo "::error::could not compute the SHA-256 of the executable"; exit 1; }
+          echo "bin_${PLATFORM//-/_}=$digest" >>"$GITHUB_OUTPUT"
+          echo "$digest  $TOOL_NAME$EXE_SUFFIX ($PLATFORM)"
+
+      - name: Upload the executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bin-${{ matrix.platform }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 4. Assemble the uniform archive for every platform and verify it statically.
+  #    Each executable is downloaded by its exact artifact name into its own
+  #    directory and must match the digest its build leg recorded.
+  # ---------------------------------------------------------------------------
+  assemble:
+    name: Assemble release archives
+    needs: [plan, build]
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 20
+    outputs:
+      archive_digests: ${{ steps.assemble.outputs.archive_digests }}
+    env:
+      SOURCE_DATE_EPOCH: ${{ needs.plan.outputs.source_date_epoch }}
+      PLATFORM_LIST: ${{ needs.plan.outputs.platform_list }}
+      BUILD_DIGESTS: ${{ toJSON(needs.build.outputs) }}
+    steps:
+      - name: Check out the capability repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the executable (macos-arm64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-arm64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin-macos-arm64
+          path: ${{ runner.temp }}/bins/macos-arm64
+
+      - name: Download the executable (macos-x86_64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin-macos-x86_64
+          path: ${{ runner.temp }}/bins/macos-x86_64
+
+      - name: Download the executable (linux-x86_64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin-linux-x86_64
+          path: ${{ runner.temp }}/bins/linux-x86_64
+
+      - name: Download the executable (linux-arm64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-arm64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin-linux-arm64
+          path: ${{ runner.temp }}/bins/linux-arm64
+
+      - name: Download the executable (windows-x86_64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'windows-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin-windows-x86_64
+          path: ${{ runner.temp }}/bins/windows-x86_64
+
+      - name: Generate the SBOM with the owner's pinned generator
+        if: ${{ inputs.generate_sbom }}
+        env:
+          SBOM_OUTPUT: ${{ runner.temp }}/SBOM.spdx.json
+        run: |
+          set -euo pipefail
+          bash -euo pipefail -c "$SBOM_COMMAND"
+          [ -f "$SBOM_OUTPUT" ] && [ ! -L "$SBOM_OUTPUT" ] || { echo "::error::sbom_command did not write a regular file to \$SBOM_OUTPUT"; exit 1; }
+          jq -e 'type == "object" and (.spdxVersion | type == "string")' "$SBOM_OUTPUT" >/dev/null ||
+            { echo "::error::sbom_command did not write an SPDX JSON object to \$SBOM_OUTPUT"; exit 1; }
+
+      - name: Assemble, inventory and archive
+        id: assemble
+        run: |
+          set -euo pipefail
+          # No pathname expansion anywhere in this step.
+          set -f
+          umask 022
+          export LC_ALL=C TZ=UTC
+          fail() { echo "::error title=Template A assembly::$*"; exit 1; }
+          work="$RUNNER_TEMP/assemble"
+          out="$RUNNER_TEMP/release-archives"
+          bins="$RUNNER_TEMP/bins"
+          mkdir -p "$work" "$out"
+
+          # A repository-relative path of plain components, none of which is a
+          # symbolic link, so a copy can read nothing outside the checkout.
+          confined() {
+            local label=$1 path=$2 walk='' part
+            local -a parts=()
+            case "$path" in
+              '' | /* | -* | *..* | *\\* | *[[:cntrl:]]*) fail "$label must be a repository-relative path without '..': '$path'" ;;
+            esac
+            IFS=/ read -r -a parts <<<"$path"
+            for part in ${parts[@]+"${parts[@]}"}; do
+              case "$part" in '' | .) continue ;; esac
+              walk="${walk:+$walk/}$part"
+              [ ! -L "$walk" ] || fail "$label passes through a symbolic link ($walk). Release inputs are read from the checkout only."
+            done
+          }
+          # Copy one regular file. A link is refused, never followed.
+          copy_file() {
+            confined "$1" "$2"
+            [ -f "$2" ] && [ ! -L "$2" ] || fail "$1 is not a regular file: $2"
+            install -m "$4" -- "$2" "$3"
+          }
+          # Copy a tree of regular files without following any link. Each name
+          # is checked before it is used: no control character, no backslash,
+          # and no component that is empty, '.', '..', starts with '-' or
+          # starts or ends with a space. Anything but a regular file or a
+          # directory stops the release.
+          copy_tree() {
+            local label=$1 src=$2 dest=$3 entry rel part
+            local -a parts=()
+            confined "$label" "$src"
+            [ -d "$src" ] && [ ! -L "$src" ] || fail "$label is not a directory: $src"
+            mkdir -p "$dest"
+            while IFS= read -r -d '' entry; do
+              rel=${entry#./}
+              case "$rel" in
+                *[[:cntrl:]]* | *\\*) fail "$label holds a name with a control character or a backslash" ;;
+              esac
+              IFS=/ read -r -a parts <<<"$rel"
+              for part in ${parts[@]+"${parts[@]}"}; do
+                case "$part" in
+                  '' | . | .. | -* | ' '* | *' ') fail "$label holds an unsafe name: '$rel'" ;;
+                esac
+              done
+              if [ -L "$src/$rel" ]; then
+                fail "$label holds a symbolic link, which is never followed: $rel"
+              elif [ -d "$src/$rel" ]; then
+                mkdir -p "$dest/$rel"
+              elif [ -f "$src/$rel" ]; then
+                mkdir -p "$(dirname -- "$dest/$rel")"
+                install -m 0644 -- "$src/$rel" "$dest/$rel"
+              else
+                fail "$label holds a special file: $rel"
+              fi
+            done < <(cd -- "$src" && find . -mindepth 1 -print0 | sort -z)
+          }
+
+          mapfile -t platforms < <(jq -r '.[]' <<<"$PLATFORM_LIST")
+          [ "${#platforms[@]}" -gt 0 ] || fail "the plan lists no platform"
+          : >"$work/ARCHIVES.sha256"
+          for platform in "${platforms[@]}"; do
+            exe=''
+            case "$platform" in
+              macos-arm64 | macos-x86_64 | linux-x86_64 | linux-arm64) ;;
+              windows-x86_64) exe=.exe ;;
+              *) fail "unsupported platform in the plan: '$platform'" ;;
+            esac
+            top="$TOOL_NAME-$RELEASE_VERSION-$platform"
+            stage="$work/$top"
+            mkdir -p "$stage/bin"
+
+            # The executable: exactly one regular file in this platform's own
+            # download directory, with the digest its build leg recorded.
+            built="$bins/$platform/$TOOL_NAME$exe"
+            [ -d "$bins/$platform" ] || fail "no artifact was downloaded for $platform"
+            [ "$(find "$bins/$platform" -mindepth 1 | wc -l)" -eq 1 ] && [ -f "$built" ] && [ ! -L "$built" ] ||
+              fail "artifact bin-$platform must hold exactly one regular file named $TOOL_NAME$exe"
+            want=$(jq -r --arg key "bin_${platform//-/_}" '.[$key] // ""' <<<"$BUILD_DIGESTS")
+            [ "${#want}" -eq 64 ] || fail "the $platform build leg recorded no digest"
+            [ "$(sha256sum <"$built" | cut -c1-64)" = "$want" ] || fail "the $platform executable is not the file its build leg recorded"
+
+            # The uniform layout. Nothing else may enter the archive.
+            install -m 0755 -- "$built" "$stage/bin/$TOOL_NAME$exe"
+            copy_file manifest_path "$MANIFEST_PATH" "$stage/manifest.json" 0644
+            copy_file license_path "$LICENSE_PATH" "$stage/LICENSE" 0644
+            if [ -n "$SKILL_PATH" ]; then copy_file skill_path "$SKILL_PATH" "$stage/SKILL.md" 0644; fi
+            if [ -n "$THIRD_PARTY_NOTICES_DIR" ]; then
+              copy_tree third_party_notices_dir "$THIRD_PARTY_NOTICES_DIR" "$stage/THIRD_PARTY_NOTICES"
+              [ -n "$(find "$stage/THIRD_PARTY_NOTICES" -type f -size +0c -print -quit)" ] ||
+                fail "third_party_notices_dir holds no non-empty file: $THIRD_PARTY_NOTICES_DIR"
+            fi
+            if [ "$GENERATE_SBOM" = true ]; then install -m 0644 -- "$RUNNER_TEMP/SBOM.spdx.json" "$stage/SBOM.spdx.json"; fi
+            [ -z "$(find "$stage" ! -type f ! -type d -print -quit)" ] || fail "the staged tree for $platform holds something that is neither a regular file nor a directory"
+
+            # SHA256SUMS: every other shipped file, ordered by the bytes of its
+            # path, as "<64 lowercase hex><two spaces><path><LF>". Names travel
+            # NUL-delimited; none was accepted with a newline or a backslash.
+            (cd "$stage" && find . -type f -print0 | sort -z | xargs -0 sha256sum --) |
+              sed -E 's/^([0-9a-f]{64}) [ *]\.\//\1  /' >"$work/SHA256SUMS"
+            files=$(cd "$stage" && find . -type f -print0 | tr -d -c '\0' | wc -c)
+            [ "$(wc -l <"$work/SHA256SUMS")" -eq "$files" ] || fail "inventory and SHA256SUMS disagree for $platform"
+            if grep -q -v -E '^[0-9a-f]{64}  [^/ -]' "$work/SHA256SUMS"; then fail "SHA256SUMS for $platform holds a malformed record"; fi
+            install -m 0644 -- "$work/SHA256SUMS" "$stage/SHA256SUMS"
+
+            # Reproducible archive: regular files only, in path order, read from
+            # a NUL-delimited list, with a fixed owner and the commit time.
+            (cd "$work" && find "$top" -type f -print0 | sort -z >"$work/members.nul")
+            (cd "$work" && tar --format=gnu --no-recursion --null --files-from="$work/members.nul" \
+              --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" -cf -) | gzip -n -9 >"$out/$top.tar.gz"
+
+            flags=(--expect-version "$RELEASE_VERSION")
+            if [ -n "$THIRD_PARTY_NOTICES_DIR" ]; then flags+=(--require-notices); fi
+            if [ -n "$SKILL_PATH" ]; then flags+=(--require-skill); fi
+            sh "$TEMPLATES_DIR/verify-release-archive.sh" --tool "$TOOL_NAME" --archive "$out/$top.tar.gz" "${flags[@]}"
+            printf '%s  %s\n' "$(sha256sum <"$out/$top.tar.gz" | cut -c1-64)" "$top.tar.gz" >>"$work/ARCHIVES.sha256"
+          done
+
+          # Stage each platform archive into its own per-platform directory so
+          # verification and qualification download each platform by exact name.
+          for platform in "${platforms[@]}"; do
+            top="$TOOL_NAME-$RELEASE_VERSION-$platform"
+            mkdir -p "$RUNNER_TEMP/by-platform/$platform"
+            cp "$out/$top.tar.gz" "$RUNNER_TEMP/by-platform/$platform/$top.tar.gz"
+          done
+          sort -k 2 "$work/ARCHIVES.sha256" >"$out/ARCHIVES.sha256"
+          (cd "$out" && sha256sum --check --strict ARCHIVES.sha256)
+          digests=$(jq -R -s -c 'split("\n") | map(select(length > 66) | {key: .[66:], value: .[0:64]}) | from_entries' "$out/ARCHIVES.sha256")
+          echo "archive_digests=$digests" >>"$GITHUB_OUTPUT"
+
+      - name: Upload macos-arm64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-arm64') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-macos-arm64
+          path: ${{ runner.temp }}/by-platform/macos-arm64/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Upload macos-x86_64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-x86_64') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-macos-x86_64
+          path: ${{ runner.temp }}/by-platform/macos-x86_64/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Upload linux-x86_64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-x86_64') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-linux-x86_64
+          path: ${{ runner.temp }}/by-platform/linux-x86_64/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Upload linux-arm64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-arm64') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-linux-arm64
+          path: ${{ runner.temp }}/by-platform/linux-arm64/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Upload windows-x86_64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'windows-x86_64') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-windows-x86_64
+          path: ${{ runner.temp }}/by-platform/windows-x86_64/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 5. Verification on a fresh native runner per platform. Each leg records a
+  #    receipt; nothing is signed or published unless every leg passes.
+  #    The macOS legs run these steps with bash 3.2.
+  # ---------------------------------------------------------------------------
+  verify:
+    name: Verification (${{ matrix.platform }})
+    needs: [plan, assemble]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    # One output per platform. Each leg sets only its own, so `qualify` reads a
+    # separate receipt for every planned platform.
+    outputs:
+      receipt_macos_arm64: ${{ steps.receipt.outputs.receipt_macos_arm64 }}
+      receipt_macos_x86_64: ${{ steps.receipt.outputs.receipt_macos_x86_64 }}
+      receipt_linux_x86_64: ${{ steps.receipt.outputs.receipt_linux_x86_64 }}
+      receipt_linux_arm64: ${{ steps.receipt.outputs.receipt_linux_arm64 }}
+      receipt_windows_x86_64: ${{ steps.receipt.outputs.receipt_windows_x86_64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      EXE_SUFFIX: ${{ matrix.exe }}
+      ARCHIVE_DIGESTS: ${{ needs.assemble.outputs.archive_digests }}
+    steps:
+      - name: Check out the capability repository (for the pinned verifier)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download only this platform's archive by exact artifact name
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-${{ matrix.platform }}
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Host smoke test - verify the archive and run the baseline CLI (clean PATH; network NOT denied)
+        id: host
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template A verification::$*"; exit 1; }
+          work="${RUNNER_TEMP//\\//}"
+          ws="${GITHUB_WORKSPACE//\\//}"
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          cd "$work/release-archives"
+
+          # The per-platform artifact must hold exactly this one regular file and
+          # its digest must equal the digest the assembly job recorded.
+          count=$(find . -mindepth 1 | wc -l | tr -d ' ')
+          [ "$count" = 1 ] && [ -f "$archive" ] && [ ! -L "$archive" ] || fail "archive-$PLATFORM must hold exactly one regular file named $archive"
+          if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$archive" | cut -c1-64); else got=$(shasum -a 256 <"$archive" | cut -c1-64); fi
+          case "$ARCHIVE_DIGESTS" in
+            *"\"$archive\":\"$got\""*) ;;
+            *) fail "$archive is not the archive the assembly job reported" ;;
+          esac
+
+          flags=(--run-cli --expect-version "$RELEASE_VERSION")
+          if [ -n "$THIRD_PARTY_NOTICES_DIR" ]; then flags+=(--require-notices); fi
+          if [ -n "$SKILL_PATH" ]; then flags+=(--require-skill); fi
+
+          # Nothing from the runner's environment reaches the verifier or the
+          # tool: no toolchain, no cache directory, no user configuration. The
+          # verifier runs --version, --version --json, doctor --json, one
+          # captured discover --json that it compares with manifest.json, and
+          # the invalid-argument probe. This host run does not deny network
+          # access; it is a clean-PATH smoke test, not offline evidence.
+          clean_home=$(mktemp -d "$work/clean-home.XXXXXX")
+          keep=()
+          if [ "$RUNNER_OS" = Windows ]; then
+            keep=(SYSTEMROOT="${SYSTEMROOT:-}" WINDIR="${WINDIR:-}" COMSPEC="${COMSPEC:-}" PATHEXT="${PATHEXT:-}" SYSTEMDRIVE="${SYSTEMDRIVE:-}")
+          fi
+          env -i PATH=/usr/bin:/bin HOME="$clean_home" TMPDIR="$clean_home" ${keep[@]+"${keep[@]}"} \
+            sh "$ws/$TEMPLATES_DIR/verify-release-archive.sh" --tool "$TOOL_NAME" --archive "$archive" "${flags[@]}"
+          echo "sha256=$got" >>"$GITHUB_OUTPUT"
+
+      - name: Skill drift check against this platform's shipped executable
+        id: skill
+        if: ${{ inputs.skill_path != '' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template A skill drift::$*"; exit 1; }
+          work="${RUNNER_TEMP//\\//}"
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          # The archive passed the verifier in the step above, so its members
+          # are regular files under one top-level directory.
+          unpacked=$(mktemp -d "$work/skill.XXXXXX")
+          (cd "$work/release-archives" && tar -xzf "$archive" -C "$unpacked")
+          root="$unpacked/$TOOL_NAME-$RELEASE_VERSION-$PLATFORM"
+          export PLECTARIUM_TOOL_BIN="$root/bin/$TOOL_NAME$EXE_SUFFIX"
+          export PLECTARIUM_SKILL_PATH="$root/SKILL.md"
+          [ -f "$PLECTARIUM_TOOL_BIN" ] && [ -f "$PLECTARIUM_SKILL_PATH" ] || fail "the $PLATFORM archive holds no executable or no SKILL.md"
+          bash -euo pipefail -c "$SKILL_DRIFT_CHECK_COMMAND"
+
+      - name: Network-denied container qualification (Linux with clean_host_image)
+        id: netdeny
+        if: ${{ runner.os == 'Linux' && inputs.clean_host_image != '' }}
+        run: |
+          set -euo pipefail
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          flags=(--run-cli --expect-version "$RELEASE_VERSION")
+          if [ -n "$THIRD_PARTY_NOTICES_DIR" ]; then flags+=(--require-notices); fi
+          if [ -n "$SKILL_PATH" ]; then flags+=(--require-skill); fi
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user 65532:65532 --tmpfs /tmp:rw,exec,nosuid,nodev,mode=1777 --env TMPDIR=/tmp --env HOME=/tmp \
+            --volume "$RUNNER_TEMP/release-archives/$archive:/in/$archive:ro" \
+            --volume "$GITHUB_WORKSPACE/$TEMPLATES_DIR/verify-release-archive.sh:/in/verify-release-archive.sh:ro" \
+            "$CLEAN_HOST_IMAGE" sh /in/verify-release-archive.sh --tool "$TOOL_NAME" --archive "/in/$archive" "${flags[@]}"
+
+      - name: Record this platform's verification receipt
+        id: receipt
+        env:
+          ARCHIVE_SHA256: ${{ steps.host.outputs.sha256 }}
+          SKILL_OUTCOME: ${{ steps.skill.outcome }}
+          NETDENY_OUTCOME: ${{ steps.netdeny.outcome }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template A verification::$*"; exit 1; }
+          hex='^[0-9a-f]{64}$'
+          [[ "$ARCHIVE_SHA256" =~ $hex ]] || fail "the host verification recorded no archive digest"
+          if [ -n "$SKILL_PATH" ]; then
+            [ "$SKILL_OUTCOME" = success ] || fail "the skill drift check did not pass on $PLATFORM"
+            skill=passed
+          else
+            skill=not-applicable
+          fi
+          if [ "$NETDENY_OUTCOME" = success ]; then
+            denied=true
+            evidence="network-denied container qualification RAN and passed"
+          else
+            denied=false
+            evidence="clean-PATH host smoke test only; network access was NOT denied"
+            [ "$REQUIRE_NETWORK_DENIED_VERIFY" != true ] || fail "require_network_denied_verify is set, but no network-denied qualification ran on $PLATFORM"
+          fi
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          printf 'receipt_%s={"archive":"%s","network_denied":%s,"platform":"%s","sha256":"%s","skill_drift":"%s"}\n' \
+            "${PLATFORM//-/_}" "$archive" "$denied" "$PLATFORM" "$ARCHIVE_SHA256" "$skill" >>"$GITHUB_OUTPUT"
+          {
+            echo "### Verification: $PLATFORM"
+            echo "- \`$archive\` sha256 \`$ARCHIVE_SHA256\`"
+            echo "- Baseline CLI and the single captured discover/manifest comparison passed."
+            echo "- Skill drift check: $skill"
+            echo "- Offline evidence: $evidence"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 6. Fix the release set. Every planned platform must have a passing receipt
+  #    whose archive name and digest equal the assembled archive; the set is
+  #    then identified by the SHA-256 of ARCHIVES.sha256 for all later jobs.
+  # ---------------------------------------------------------------------------
+  qualify:
+    name: Qualify the release set against every verification receipt
+    needs: [plan, assemble, verify]
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    outputs:
+      archive_digests: ${{ steps.qualify.outputs.archive_digests }}
+      archives_sha256: ${{ steps.qualify.outputs.archives_sha256 }}
+      network_denied: ${{ steps.qualify.outputs.network_denied }}
+    env:
+      PLATFORM_LIST: ${{ needs.plan.outputs.platform_list }}
+      VERIFY_RECEIPTS: ${{ toJSON(needs.verify.outputs) }}
+      ASSEMBLED_DIGESTS: ${{ needs.assemble.outputs.archive_digests }}
+    steps:
+      - name: Download macos-arm64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-arm64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-macos-arm64
+          path: ${{ runner.temp }}/by-platform/macos-arm64
+
+      - name: Download macos-x86_64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-macos-x86_64
+          path: ${{ runner.temp }}/by-platform/macos-x86_64
+
+      - name: Download linux-x86_64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-linux-x86_64
+          path: ${{ runner.temp }}/by-platform/linux-x86_64
+
+      - name: Download linux-arm64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-arm64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-linux-arm64
+          path: ${{ runner.temp }}/by-platform/linux-arm64
+
+      - name: Download windows-x86_64 archive
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'windows-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-windows-x86_64
+          path: ${{ runner.temp }}/by-platform/windows-x86_64
+
+      - name: Require one matching receipt per planned platform and assemble verified release set
+        id: qualify
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template A release set::$*"; exit 1; }
+          out="$RUNNER_TEMP/release-archives"
+          mkdir -p "$out"
+          mapfile -t platforms < <(jq -r '.[]' <<<"$PLATFORM_LIST")
+          [ "${#platforms[@]}" -gt 0 ] || fail "the plan lists no platform"
+          expected="$RUNNER_TEMP/expected.sha256"
+          names="$RUNNER_TEMP/expected.names"
+          : >"$expected"
+          echo ARCHIVES.sha256 >"$names"
+          denied=0
+          rows=''
+          for platform in "${platforms[@]}"; do
+            case "$platform" in
+              macos-arm64 | macos-x86_64 | linux-x86_64 | linux-arm64 | windows-x86_64) ;;
+              *) fail "unsupported platform in the plan: '$platform'" ;;
+            esac
+            archive="$TOOL_NAME-$RELEASE_VERSION-$platform.tar.gz"
+            pdir="$RUNNER_TEMP/by-platform/$platform"
+            [ -d "$pdir" ] && [ ! -L "$pdir" ] || fail "missing downloaded artifact directory for $platform"
+            [ "$(find "$pdir" -mindepth 1 | wc -l | tr -d ' ')" = 1 ] || fail "archive-$platform must hold exactly one file"
+            [ -f "$pdir/$archive" ] && [ ! -L "$pdir/$archive" ] || fail "archive-$platform holds no regular file $archive"
+            receipt=$(jq -r --arg key "receipt_${platform//-/_}" '.[$key] // ""' <<<"$VERIFY_RECEIPTS")
+            [ -n "$receipt" ] || fail "no verification receipt for $platform. Every planned platform must pass verification before anything is signed or published."
+            jq -e --arg platform "$platform" --arg archive "$archive" '
+              type == "object"
+              and (keys == ["archive", "network_denied", "platform", "sha256", "skill_drift"])
+              and .platform == $platform and .archive == $archive
+              and (.sha256 | type == "string" and test("^[0-9a-f]{64}$"))
+              and (.network_denied | type == "boolean")
+              and (.skill_drift == "passed" or .skill_drift == "not-applicable")' <<<"$receipt" >/dev/null ||
+              fail "the verification receipt for $platform is malformed or names another archive"
+            digest=$(jq -r '.sha256' <<<"$receipt")
+            skill=$(jq -r '.skill_drift' <<<"$receipt")
+            [ "$(sha256sum <"$pdir/$archive" | cut -c1-64)" = "$digest" ] || fail "$archive is not the file the $platform leg verified"
+            [ "$(jq -r --arg name "$archive" '.[$name] // ""' <<<"$ASSEMBLED_DIGESTS")" = "$digest" ] || fail "$archive is not the file the assembly job reported"
+            cp "$pdir/$archive" "$out/$archive"
+            if [ -n "$SKILL_PATH" ] && [ "$skill" != passed ]; then
+              fail "SKILL.md ships, but the skill drift check did not pass on $platform"
+            fi
+            if [ "$(jq -r '.network_denied' <<<"$receipt")" = true ]; then
+              denied=$((denied + 1))
+              evidence="network-denied container qualification ran"
+            else
+              evidence="host smoke test only; network NOT denied"
+              [ "$REQUIRE_NETWORK_DENIED_VERIFY" != true ] || fail "require_network_denied_verify is set, but $platform has no network-denied qualification"
+            fi
+            printf '%s  %s\n' "$digest" "$archive" >>"$expected"
+            echo "$archive" >>"$names"
+            rows="$rows| $platform | \`$archive\` | \`$digest\` | $skill | $evidence |"$'\n'
+          done
+
+          # Build ARCHIVES.sha256 strictly from the verified per-platform files
+          # and confirm the directory holds those files and ARCHIVES.sha256 only.
+          cd "$out"
+          sort -k 2 "$expected" >ARCHIVES.sha256
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "verified release set failed checksum check"
+          [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || fail "the release set holds something that is not a regular file"
+          cmp -s <(sort "$names") <(find . -mindepth 1 -type f -print | sed -e 's|^\./||' | sort) ||
+            fail "the release set holds a file beyond the verified archives and ARCHIVES.sha256"
+
+          if [ "$denied" -eq "${#platforms[@]}" ]; then network=all; elif [ "$denied" -gt 0 ]; then network=partial; else network=none; fi
+          {
+            echo "archive_digests=$(jq -R -s -c 'split("\n") | map(select(length > 66) | {key: .[66:], value: .[0:64]}) | from_entries' ARCHIVES.sha256)"
+            echo "archives_sha256=$(sha256sum <ARCHIVES.sha256 | cut -c1-64)"
+            echo "network_denied=$network"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "### Release set: $TOOL_NAME $RELEASE_VERSION"
+            echo "| Platform | Archive | SHA-256 | Skill drift | Offline evidence |"
+            echo "| --- | --- | --- | --- | --- |"
+            printf '%s' "$rows"
+            echo
+            echo "Network-denied qualification: **$network** of the planned platforms. A host smoke test is not offline evidence."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the verified release set
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 7. Optional archive-level signature or attestation through the owner's hook.
+  #    Distribution authentication only; not capability-result trust (FQ-005).
+  #    Runs before any publication: the image push and the release wait for it.
+  # ---------------------------------------------------------------------------
+  sign:
+    name: Archive signing hook (owner-provisioned)
+    needs: [plan, qualify, release-gate]
+    if: >-
+      ${{ inputs.sign_archive
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 15
+    env:
+      ARCHIVES_SHA256_DIGEST: ${{ needs.qualify.outputs.archives_sha256 }}
+      SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+      RELEASE_TOOL: ${{ inputs.tool_name }}
+      RELEASE_COMMIT_SHA: ${{ needs.plan.outputs.source_commit }}
+      RELEASE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Check out the capability repository (for the owner's hook)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Bind the verified release set and write the release identity record
+        env:
+          RELEASE_ARCHIVES_DIR: ${{ runner.temp }}/release-archives
+          SIGNATURE_OUTPUT_DIR: ${{ runner.temp }}/release-signatures
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template A signing::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never sign"
+          [ "$GITHUB_SHA" = "$SOURCE_COMMIT" ] || fail "the event commit is not the planned commit"
+          [ -n "$SIGN_COMMAND" ] && [ -n "$SIGN_VERIFY_COMMAND" ] || fail "sign_archive needs sign_command and sign_verify_command"
+
+          # The downloaded files must be exactly the set that `qualify` checked
+          # against every verification receipt.
+          cd "$RELEASE_ARCHIVES_DIR"
+          [ "$(sha256sum <ARCHIVES.sha256 | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the qualification job fixed"
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "an archive differs from ARCHIVES.sha256"
+          [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || fail "the release set holds something that is not a regular file"
+          cmp -s <({ cut -c67- ARCHIVES.sha256; echo ARCHIVES.sha256; } | sort) <(find . -mindepth 1 -type f -print | sed -e 's|^\./||' | sort) ||
+            fail "the release set holds a file beyond the verified archives and ARCHIVES.sha256"
+
+          mkdir -p "$SIGNATURE_OUTPUT_DIR" inventories
+          while IFS= read -r archive; do
+            name=${archive%.tar.gz}
+            tar -xzOf "$archive" "$name/SHA256SUMS" >"inventories/$name.SHA256SUMS"
+          done < <(cut -c67- ARCHIVES.sha256)
+
+          # What the signature must bind: this repository, tool, version and
+          # commit, and the exact bytes of ARCHIVES.sha256.
+          {
+            echo "schema=plectarium-release-identity.v1"
+            echo "repository=$RELEASE_REPOSITORY"
+            echo "tool=$RELEASE_TOOL"
+            echo "version=$RELEASE_VERSION"
+            echo "commit=$RELEASE_COMMIT_SHA"
+            echo "archives_sha256=$ARCHIVES_SHA256_DIGEST"
+          } >RELEASE-IDENTITY.txt
+          cp RELEASE-IDENTITY.txt "$RUNNER_TEMP/release-identity.expected"
+          cat RELEASE-IDENTITY.txt
+
+      - name: Run the owner's signing hook
+        env:
+          RELEASE_ARCHIVES_DIR: ${{ runner.temp }}/release-archives
+          RELEASE_IDENTITY_FILE: ${{ runner.temp }}/release-archives/RELEASE-IDENTITY.txt
+          ARCHIVES_SHA256_FILE: ${{ runner.temp }}/release-archives/ARCHIVES.sha256
+          SIGNATURE_OUTPUT_DIR: ${{ runner.temp }}/release-signatures
+          SIGNING_KEY_REF: ${{ secrets.signing_key_ref }}
+        run: |
+          set -euo pipefail
+          # Fail closed: without the owner's key reference the hook is not run
+          # and nothing later treats the release as signed.
+          [ -n "${SIGNING_KEY_REF:-}" ] || { echo "::error title=Template A signing::sign_archive needs the signing_key_ref secret. Nothing was signed."; exit 1; }
+          bash -euo pipefail -c "$SIGN_COMMAND"
+
+      - name: Verify the signature against the release identity (no secret; two negative controls)
+        env:
+          RELEASE_ARCHIVES_DIR: ${{ runner.temp }}/release-archives
+          RELEASE_IDENTITY_FILE: ${{ runner.temp }}/release-archives/RELEASE-IDENTITY.txt
+          ARCHIVES_SHA256_FILE: ${{ runner.temp }}/release-archives/ARCHIVES.sha256
+          SIGNATURE_OUTPUT_DIR: ${{ runner.temp }}/release-signatures
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template A signing::$*"; exit 1; }
+
+          # The hook must not have changed what it was asked to sign.
+          cd "$RELEASE_ARCHIVES_DIR"
+          [ "$(sha256sum <ARCHIVES.sha256 | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "the signing hook changed ARCHIVES.sha256"
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "the signing hook changed an archive"
+          cmp -s RELEASE-IDENTITY.txt "$RUNNER_TEMP/release-identity.expected" || fail "the signing hook changed RELEASE-IDENTITY.txt"
+
+          # Signature files: flat, regular, plainly named, at least one non-empty.
+          [ -d "$SIGNATURE_OUTPUT_DIR" ] && [ ! -L "$SIGNATURE_OUTPUT_DIR" ] || fail "SIGNATURE_OUTPUT_DIR is not a directory"
+          [ -z "$(find "$SIGNATURE_OUTPUT_DIR" -mindepth 1 ! -type f -print -quit)" ] ||
+            fail "SIGNATURE_OUTPUT_DIR may hold regular files only: no directory, link or special file"
+          plain='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+          count=0
+          while IFS= read -r -d '' file; do
+            name=${file##*/}
+            [[ "$name" =~ $plain ]] || fail "a signature file has an unsafe name"
+            [ ! -e "$RELEASE_ARCHIVES_DIR/$name" ] || fail "signature file '$name' has the name of a release file"
+            if [ -s "$file" ]; then count=$((count + 1)); fi
+          done < <(find "$SIGNATURE_OUTPUT_DIR" -mindepth 1 -type f -print0)
+          [ "$count" -gt 0 ] || fail "sign_command wrote no non-empty signature or attestation file to \$SIGNATURE_OUTPUT_DIR"
+
+          # The owner's verification runs from the checkout, like the hook, and
+          # without the signing secret.
+          verify_signature() { (cd "$GITHUB_WORKSPACE" && bash -euo pipefail -c "$SIGN_VERIFY_COMMAND"); }
+
+          # 1. It must accept the true release identity.
+          verify_signature ||
+            fail "sign_verify_command rejected the signature for $RELEASE_REPOSITORY $RELEASE_TOOL $RELEASE_VERSION at $RELEASE_COMMIT_SHA"
+
+          # 2. Negative control: another commit. A verification that still
+          #    passes does not bind the commit, so it proves nothing.
+          other_commit=$(printf '%s' "$RELEASE_COMMIT_SHA" | tr '0-9a-f' '1-9a-f0')
+          if (export RELEASE_COMMIT_SHA="$other_commit"; verify_signature) >"$RUNNER_TEMP/control-commit.log" 2>&1; then
+            fail "sign_verify_command accepted the signature for a different commit ($other_commit). It must fail unless the signature binds the exact RELEASE_COMMIT_SHA."
+          fi
+
+          # 3. Negative control: the same archives under an altered
+          #    ARCHIVES.sha256. A verification that still passes does not bind
+          #    the archive digests.
+          control="$RUNNER_TEMP/sign-control"
+          mkdir -p "$control/inventories"
+          while IFS= read -r archive; do
+            ln "$archive" "$control/$archive" 2>/dev/null || cp "$archive" "$control/$archive"
+            cp "inventories/${archive%.tar.gz}.SHA256SUMS" "$control/inventories/"
+          done < <(cut -c67- ARCHIVES.sha256)
+          cp RELEASE-IDENTITY.txt "$control/RELEASE-IDENTITY.txt"
+          { head -c 1 ARCHIVES.sha256 | tr '0-9a-f' '1-9a-f0'; tail -c +2 ARCHIVES.sha256; } >"$control/ARCHIVES.sha256"
+          ! cmp -s ARCHIVES.sha256 "$control/ARCHIVES.sha256" || fail "could not build the altered ARCHIVES.sha256 control"
+          if (export RELEASE_ARCHIVES_DIR="$control" ARCHIVES_SHA256_FILE="$control/ARCHIVES.sha256" RELEASE_IDENTITY_FILE="$control/RELEASE-IDENTITY.txt"
+            verify_signature) >"$RUNNER_TEMP/control-archives.log" 2>&1; then
+            fail "sign_verify_command accepted the signature for an altered ARCHIVES.sha256. It must fail unless the signature binds the exact archive digests."
+          fi
+
+          # Publish the identity record next to the signature it explains.
+          install -m 0644 RELEASE-IDENTITY.txt "$SIGNATURE_OUTPUT_DIR/RELEASE-IDENTITY.txt"
+          {
+            echo "### Archive signing"
+            echo "- The owner's hook signed \`$RELEASE_TOOL $RELEASE_VERSION\` at \`$RELEASE_COMMIT_SHA\`; ARCHIVES.sha256 is \`$ARCHIVES_SHA256_DIGEST\`."
+            echo "- \`sign_verify_command\` accepted the true identity and rejected both an altered commit and an altered ARCHIVES.sha256."
+            echo "- Distribution authentication only; this is not capability-result trust (DEC-0009 FQ-005)."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the signatures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-signatures
+          path: ${{ runner.temp }}/release-signatures/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 8. Draft Homebrew formula. A build artifact only; no tap is touched.
+  # ---------------------------------------------------------------------------
+  homebrew-formula:
+    name: Render the draft Homebrew formula
+    needs: [plan, qualify]
+    if: ${{ inputs.homebrew_formula_name != '' }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+      ARCHIVES_SHA256_DIGEST: ${{ needs.qualify.outputs.archives_sha256 }}
+    steps:
+      - name: Check out the capability repository (for the pinned template)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Render and syntax-check the formula
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A formula::$*"; exit 1; }
+          sums="$RUNNER_TEMP/release-archives/ARCHIVES.sha256"
+          [ "$(sha256sum <"$sums" | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the qualification job fixed"
+
+          # Homebrew's `license "<id>"` takes one SPDX identifier. A compound
+          # expression is Ruby DSL (any_of:, all_of:, with:), which this
+          # renderer does not write.
+          if [ -n "$LICENSE_SPDX" ]; then
+            allowed_spdx='^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|MPL-2\.0|GPL-2\.0-only|GPL-2\.0-or-later|GPL-3\.0-only|GPL-3\.0-or-later|LGPL-2\.1-only|LGPL-2\.1-or-later|LGPL-3\.0-only|LGPL-3\.0-or-later|AGPL-3\.0-only|AGPL-3\.0-or-later|Unlicense|0BSD|BSL-1\.0|CC0-1\.0|Zlib|PostgreSQL|EPL-2\.0|EUPL-1\.2|Parity-7\.0\.0|PolyForm-Noncommercial-1\.0\.0|PolyForm-Small-Business-1\.0\.0|LicenseRef-[A-Za-z0-9.-]+)$'
+            if ! [[ "$LICENSE_SPDX" =~ $allowed_spdx ]]; then
+              fail "license_spdx '$LICENSE_SPDX' is not a recognized single SPDX identifier. Pass a canonical single identifier (for example MIT or Apache-2.0) or LicenseRef-<id>, or leave license_spdx empty and write the compound license stanza in Homebrew's Ruby DSL (any_of:, all_of:, with:) by hand in the draft."
+            fi
+          fi
+
+          # Called only in plain assignments, so a missing digest stops the step.
+          digest() {
+            awk -v name="$TOOL_NAME-$RELEASE_VERSION-$1.tar.gz" '
+              substr($0, 65, 2) == "  " && substr($0, 67) == name { value = substr($0, 1, 64); n++ }
+              END { if (n != 1) exit 1; print value }' "$sums" ||
+              { echo "::error title=Template A formula::ARCHIVES.sha256 does not hold exactly one record for $1" >&2; return 1; }
+          }
+          sha_darwin_arm64=$(digest macos-arm64)
+          sha_darwin_x86_64=$(digest macos-x86_64)
+          sha_linux_arm64=$(digest linux-arm64)
+          sha_linux_x86_64=$(digest linux-x86_64)
+          class=$(printf '%s' "$HOMEBREW_FORMULA_NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')
+          base_url="${RELEASE_BASE_URL:-$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG}"
+          out="$RUNNER_TEMP/homebrew/$HOMEBREW_FORMULA_NAME.rb"
+          mkdir -p "$RUNNER_TEMP/homebrew"
+
+          subst=(
+            -e "s|<ToolClass>|$class|g"
+            -e "s|<tool>|$TOOL_NAME|g"
+            -e "s|<version>|$RELEASE_VERSION|g"
+            -e "s|<description>|$HOMEBREW_DESCRIPTION|g"
+            -e "s|<homepage_url>|$HOMEPAGE_URL|g"
+            -e "s|<release_base_url>|$base_url|g"
+            -e "s|<sha256_darwin_arm64>|$sha_darwin_arm64|g"
+            -e "s|<sha256_darwin_x86_64>|$sha_darwin_x86_64|g"
+            -e "s|<sha256_linux_arm64>|$sha_linux_arm64|g"
+            -e "s|<sha256_linux_x86_64>|$sha_linux_x86_64|g"
+          )
+          if [ -n "$LICENSE_SPDX" ]; then
+            subst+=(-e "s|<license_spdx>|$LICENSE_SPDX|g")
+          else
+            subst+=(-e '/<license_spdx>/d')
+          fi
+          {
+            echo "# DRAFT formula rendered by Template A (family templates at $TEMPLATES_SOURCE_COMMIT)."
+            echo "# Intended tap: plectarium/tap. The name is not reserved (DEC-0008 FQ-004) and nothing was published."
+            if [ -z "$LICENSE_SPDX" ]; then
+              echo "# No license stanza: the owner supplied no SPDX identifier (DEC-0009 FQ-012)."
+            fi
+            sed -e '/^# >>> template notes/,/^# <<< template notes/d' "$TEMPLATES_DIR/homebrew-formula-compiled.rb.tmpl" | sed "${subst[@]}"
+          } >"$out"
+          if grep -n -E '<[A-Za-z_][A-Za-z0-9_]*>' "$out"; then fail "unresolved placeholder in the rendered formula"; fi
+          ruby -c "$out"
+
+      - name: Upload the draft formula
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew-formula-draft
+          path: ${{ runner.temp }}/homebrew/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 9. OCI image per Linux platform, built from the verified archive only.
+  #    This job builds and exercises the image and holds no secret. Pushing is
+  #    a separate job that waits for the signing hook.
+  # ---------------------------------------------------------------------------
+  oci-image:
+    name: OCI image (${{ matrix.platform }})
+    needs: [plan, qualify, sign]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.oci_image_ref != ''
+          && needs.qualify.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.oci_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    outputs:
+      image_linux_x86_64: ${{ steps.build.outputs.image_linux_x86_64 }}
+      image_linux_arm64: ${{ steps.build.outputs.image_linux_arm64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      OCI_ARCH: ${{ matrix.oci_arch }}
+      SOURCE_DATE_EPOCH: ${{ needs.plan.outputs.source_date_epoch }}
+      ARCHIVES_SHA256_DIGEST: ${{ needs.qualify.outputs.archives_sha256 }}
+    steps:
+      - name: Check out the capability repository (for the pinned templates)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Build from the verified release archive with no network, then exercise the image
+        id: build
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A image::$*"; exit 1; }
+          context="$RUNNER_TEMP/oci-context"
+          out="$RUNNER_TEMP/oci-out"
+          mkdir -p "$context" "$out"
+
+          # The image is built from exactly one archive: the one ARCHIVES.sha256
+          # records for this platform, in the set the qualification job fixed.
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          sums="$RUNNER_TEMP/release-archives/ARCHIVES.sha256"
+          [ "$(sha256sum <"$sums" | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the qualification job fixed"
+          want=$(awk -v name="$archive" '
+            substr($0, 65, 2) == "  " && substr($0, 67) == name { digest = substr($0, 1, 64); n++ }
+            END { if (n != 1) exit 1; print digest }' "$sums") || fail "ARCHIVES.sha256 does not hold exactly one record for $archive"
+          [ "$(sha256sum <"$RUNNER_TEMP/release-archives/$archive" | cut -c1-64)" = "$want" ] || fail "$archive does not match ARCHIVES.sha256"
+
+          cp "$RUNNER_TEMP/release-archives/$archive" "$context/release-archive.tar.gz"
+          cp "$sums" "$context/ARCHIVES.sha256"
+          cp "$TEMPLATES_DIR/verify-release-archive.sh" "$context/verify-release-archive.sh"
+          sed -e '/^# >>> template notes/,/^# <<< template notes/d' "$TEMPLATES_DIR/Containerfile.compiled.tmpl" |
+            sed -e "s|<tool>|$TOOL_NAME|g" -e "s|<verify_base_ref>|$OCI_VERIFY_BASE|g" -e "s|<runtime_base_ref>|$OCI_RUNTIME_BASE|g" >"$context/Containerfile"
+          if grep -n -E '<[A-Za-z_][A-Za-z0-9_]*>' "$context/Containerfile"; then fail "unresolved placeholder in the rendered Containerfile"; fi
+
+          image="local/$TOOL_NAME:$RELEASE_VERSION-$PLATFORM"
+          docker build --network=none --platform "linux/$OCI_ARCH" --file "$context/Containerfile" \
+            --build-arg "VERSION=$RELEASE_VERSION" \
+            --build-arg "PLATFORM=$PLATFORM" \
+            --build-arg "ARCHIVE_SHA256=$want" \
+            --build-arg "REVISION=$GITHUB_SHA" \
+            --build-arg "CREATED=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg "SOURCE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --build-arg "LICENSES=$LICENSE_SPDX" \
+            --tag "$image" "$context"
+
+          # Run posture: numeric non-root user, read-only root, no network, no
+          # capability, no privilege gain. This is an image smoke test; the
+          # archive itself was qualified by the verification legs.
+          [ "$(docker image inspect "$image" | jq -r '.[0].Config.User')" = "65532:65532" ] || fail "image does not run as 65532:65532"
+          run=(docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp "$image")
+          [ "$("${run[@]}" --version)" = "$TOOL_NAME $RELEASE_VERSION" ] || fail "image --version does not print '$TOOL_NAME $RELEASE_VERSION'"
+          "${run[@]}" doctor --json | jq -e '.status == "ok" and .offline == true' >/dev/null || fail "image doctor --json is not ok and offline"
+          "${run[@]}" discover --json | jq -e 'type == "object"' >/dev/null || fail "image discover --json is not a JSON object"
+
+          saved="$out/$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.docker-image.tar.gz"
+          docker save "$image" | gzip -n >"$saved"
+          image_id=$(docker image inspect "$image" | jq -r '.[0].Id')
+          id='^sha256:[0-9a-f]{64}$'
+          [[ "$image_id" =~ $id ]] || fail "could not read the image id"
+          printf 'image_%s={"image_id":"%s","tar_sha256":"%s"}\n' "${PLATFORM//-/_}" "$image_id" "$(sha256sum <"$saved" | cut -c1-64)" >>"$GITHUB_OUTPUT"
+
+      - name: Upload the image artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oci-image-${{ matrix.platform }}
+          path: ${{ runner.temp }}/oci-out/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 10. Push each image. Owner-authorized only, for an allowlisted release
+  #     event, after the release gate, and never before the signing hook has
+  #     succeeded when sign_archive is true.
+  # ---------------------------------------------------------------------------
+  oci-push:
+    name: Push the OCI image (${{ matrix.platform }}; owner-authorized only)
+    needs: [plan, qualify, release-gate, sign, oci-image]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.push_oci_image && inputs.oci_image_ref != ''
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
+          && needs.plan.result == 'success'
+          && needs.qualify.result == 'success'
+          && needs.release-gate.result == 'success'
+          && needs.oci-image.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.oci_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    outputs:
+      pushed_linux_x86_64: ${{ steps.push.outputs.pushed_linux_x86_64 }}
+      pushed_linux_arm64: ${{ steps.push.outputs.pushed_linux_arm64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      IMAGE_RECORDS: ${{ toJSON(needs.oci-image.outputs) }}
+      SIGN_RESULT: ${{ needs.sign.result }}
+    steps:
+      - name: Download this platform's image artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oci-image-${{ matrix.platform }}
+          path: ${{ runner.temp }}/oci-image
+
+      - name: Load the exercised image and push it
+        id: push
+        env:
+          OCI_REGISTRY_TOKEN: ${{ secrets.oci_registry_token }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A image push::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never push"
+          # Signing comes first: with sign_archive the hook must have succeeded.
+          if [ "$SIGN_ARCHIVE" = true ]; then
+            [ "$SIGN_RESULT" = success ] || fail "sign_archive is true, but the signing hook did not succeed; nothing is pushed"
+          else
+            [ "$SIGN_RESULT" = skipped ] || fail "unexpected state of the signing job: $SIGN_RESULT"
+          fi
+          [ -n "${OCI_REGISTRY_TOKEN:-}" ] || fail "push_oci_image needs the oci_registry_token secret"
+
+          # Exactly the image that the build job exercised: one file, with the
+          # recorded digest, loading to the recorded image id.
+          saved="$RUNNER_TEMP/oci-image/$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.docker-image.tar.gz"
+          [ "$(find "$RUNNER_TEMP/oci-image" -mindepth 1 | wc -l)" -eq 1 ] && [ -f "$saved" ] && [ ! -L "$saved" ] ||
+            fail "artifact oci-image-$PLATFORM must hold exactly one regular file"
+          record=$(jq -r --arg key "image_${PLATFORM//-/_}" '.[$key] // ""' <<<"$IMAGE_RECORDS")
+          [ -n "$record" ] || fail "the image build recorded nothing for $PLATFORM"
+          want_tar=$(jq -r '.tar_sha256' <<<"$record")
+          want_id=$(jq -r '.image_id' <<<"$record")
+          [ "$(sha256sum <"$saved" | cut -c1-64)" = "$want_tar" ] || fail "the image artifact is not the file the build job recorded"
+          local_ref="local/$TOOL_NAME:$RELEASE_VERSION-$PLATFORM"
+          gzip -dc "$saved" | docker load
+          [ "$(docker image inspect "$local_ref" | jq -r '.[0].Id')" = "$want_id" ] || fail "the loaded image is not the image the build job exercised"
+
+          registry="${OCI_IMAGE_REF%%/*}"
+          target="$OCI_IMAGE_REF:$RELEASE_VERSION-$PLATFORM"
+          printf '%s' "$OCI_REGISTRY_TOKEN" | docker login "$registry" --username "$OCI_REGISTRY_USERNAME" --password-stdin
+          docker tag "$local_ref" "$target"
+          docker push "$target"
+          digest=$(docker buildx imagetools inspect "$target" | awk '$1 == "Digest:" { print $2; exit }')
+          docker logout "$registry"
+          pattern='^sha256:[0-9a-f]{64}$'
+          [[ "$digest" =~ $pattern ]] || fail "could not read the pushed image digest"
+          echo "pushed_${PLATFORM//-/_}=$OCI_IMAGE_REF@$digest" >>"$GITHUB_OUTPUT"
+          echo "Pushed $OCI_IMAGE_REF@$digest" >>"$GITHUB_STEP_SUMMARY"
+
+  oci-index:
+    name: Publish the multi-platform image index (owner-authorized only)
+    needs: [plan, release-gate, sign, oci-push]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.push_oci_image && inputs.oci_image_ref != ''
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
+          && needs.plan.result == 'success'
+          && needs.release-gate.result == 'success'
+          && needs.oci-push.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    env:
+      OCI_MATRIX: ${{ needs.plan.outputs.oci_matrix }}
+      PUSHED: ${{ toJSON(needs.oci-push.outputs) }}
+    steps:
+      - name: Create the index from the pushed digests and record its digest
+        env:
+          OCI_REGISTRY_TOKEN: ${{ secrets.oci_registry_token }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template A image index::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never push"
+          [ -n "${OCI_REGISTRY_TOKEN:-}" ] || fail "push_oci_image needs the oci_registry_token secret"
+
+          # One digest reference per planned Linux platform, taken from that
+          # platform's own push output and from nowhere else.
+          reference="^${OCI_IMAGE_REF//./[.]}@sha256:[0-9a-f]{64}\$"
+          pushed=()
+          while IFS= read -r platform; do
+            ref=$(jq -r --arg key "pushed_${platform//-/_}" '.[$key] // ""' <<<"$PUSHED")
+            [[ "$ref" =~ $reference ]] || fail "no pushed image digest was recorded for $platform"
+            pushed+=("$ref")
+          done < <(jq -r '.[].platform' <<<"$OCI_MATRIX")
+          [ "${#pushed[@]}" -gt 0 ] || fail "no pushed image reference found"
+
+          registry="${OCI_IMAGE_REF%%/*}"
+          printf '%s' "$OCI_REGISTRY_TOKEN" | docker login "$registry" --username "$OCI_REGISTRY_USERNAME" --password-stdin
+          docker buildx imagetools create --tag "$OCI_IMAGE_REF:$RELEASE_VERSION" "${pushed[@]}"
+          digest=$(docker buildx imagetools inspect "$OCI_IMAGE_REF:$RELEASE_VERSION" | awk '$1 == "Digest:" { print $2; exit }')
+          docker logout "$registry"
+          pattern='^sha256:[0-9a-f]{64}$'
+          [[ "$digest" =~ $pattern ]] || fail "could not read the index digest"
+          {
+            echo "### OCI image"
+            echo "Reference it by digest: \`$OCI_IMAGE_REF@$digest\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 11. GitHub release. Runs only when the owner enabled it, only for an
+  #     allowlisted release event, only with the owner's own token, and only
+  #     when the remote tag still points at the built commit.
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish the release (owner-authorized only)
+    needs: [plan, qualify, release-gate, sign]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.publish_release
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
+          && needs.plan.result == 'success'
+          && needs.qualify.result == 'success'
+          && needs.release-gate.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+      SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+      ARCHIVES_SHA256_DIGEST: ${{ needs.qualify.outputs.archives_sha256 }}
+      SIGN_RESULT: ${{ needs.sign.result }}
+    steps:
+      - name: Download the release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Download the signatures
+        if: ${{ inputs.sign_archive }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-signatures
+          path: ${{ runner.temp }}/release-signatures
+
+      - name: Create the release under the existing tag
+        env:
+          GH_TOKEN: ${{ secrets.release_token }}
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template A publication::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never publish"
+          [ -n "${GH_TOKEN:-}" ] || fail "publish_release needs the release_token secret. This template never raises GITHUB_TOKEN above contents: read."
+          [ "$GITHUB_SHA" = "$SOURCE_COMMIT" ] || fail "the event commit $GITHUB_SHA is not the planned commit $SOURCE_COMMIT"
+
+          # The downloaded files must be exactly the set that `qualify` checked
+          # against every verification receipt.
+          cd "$RUNNER_TEMP/release-archives"
+          [ "$(sha256sum <ARCHIVES.sha256 | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the qualification job fixed"
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "an archive differs from ARCHIVES.sha256"
+          [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || fail "the release set holds something that is not a regular file"
+          cmp -s <({ cut -c67- ARCHIVES.sha256; echo ARCHIVES.sha256; } | sort) <(find . -mindepth 1 -type f -print | sed -e 's|^\./||' | sort) ||
+            fail "the release set holds a file beyond the verified archives and ARCHIVES.sha256"
+          assets=()
+          while IFS= read -r archive; do assets+=("./$archive"); done < <(cut -c67- ARCHIVES.sha256)
+          assets+=(./ARCHIVES.sha256)
+
+          # Signatures: present exactly when signing was requested, and bound to
+          # this repository, tool, version, commit and ARCHIVES.sha256.
+          signatures="$RUNNER_TEMP/release-signatures"
+          if [ "$SIGN_ARCHIVE" = true ]; then
+            [ "$SIGN_RESULT" = success ] || fail "sign_archive is true, but the signing hook did not succeed; nothing is published"
+            [ -d "$signatures" ] && [ ! -L "$signatures" ] || fail "the signatures artifact is missing"
+            [ -z "$(find "$signatures" -mindepth 1 ! -type f -print -quit)" ] || fail "the signatures artifact may hold regular files only"
+            {
+              echo "schema=plectarium-release-identity.v1"
+              echo "repository=$GITHUB_REPOSITORY"
+              echo "tool=$TOOL_NAME"
+              echo "version=$RELEASE_VERSION"
+              echo "commit=$SOURCE_COMMIT"
+              echo "archives_sha256=$ARCHIVES_SHA256_DIGEST"
+            } >"$RUNNER_TEMP/release-identity.expected"
+            cmp -s "$signatures/RELEASE-IDENTITY.txt" "$RUNNER_TEMP/release-identity.expected" ||
+              fail "the signed release identity is not this repository, tool, version, commit and ARCHIVES.sha256"
+            plain='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+            count=0
+            while IFS= read -r -d '' file; do
+              name=${file##*/}
+              [[ "$name" =~ $plain ]] || fail "a signature file has an unsafe name"
+              [ ! -e "./$name" ] || fail "signature file '$name' has the name of a release file"
+              assets+=("$file")
+              if [ "$name" != RELEASE-IDENTITY.txt ] && [ -s "$file" ]; then count=$((count + 1)); fi
+            done < <(find "$signatures" -mindepth 1 -type f -print0 | sort -z)
+            [ "$count" -gt 0 ] || fail "the signatures artifact holds no non-empty signature or attestation file"
+          else
+            [ "$SIGN_RESULT" = skipped ] || fail "unexpected state of the signing job: $SIGN_RESULT"
+            [ ! -e "$signatures" ] || fail "a signatures directory exists although signing was not requested"
+          fi
+
+          # Tag-commit equality, read from the remote immediately before the
+          # release is created. An annotated tag is listed twice; its ^{} line
+          # is the commit it finally points at.
+          remote_tag_commit() {
+            local listing peeled direct
+            listing=$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+              git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$1" "refs/tags/$1^{}") || return 1
+            peeled=$(awk -v ref="refs/tags/$1^{}" '$2 == ref { print $1 }' <<<"$listing")
+            direct=$(awk -v ref="refs/tags/$1" '$2 == ref { print $1 }' <<<"$listing")
+            printf '%s' "${peeled:-$direct}"
+          }
+          remote=$(remote_tag_commit "$RELEASE_TAG") || fail "could not read tag '$RELEASE_TAG' from the remote"
+          [ -n "$remote" ] || fail "tag '$RELEASE_TAG' does not exist on the remote; this workflow creates no tag"
+          [ "$remote" = "$GITHUB_SHA" ] || fail "remote tag '$RELEASE_TAG' points at commit $remote, but this run built and verified $GITHUB_SHA. Nothing was published."
+
+          flags=(--verify-tag --title "$TOOL_NAME $RELEASE_VERSION")
+          flags+=(--notes "Release archives for $TOOL_NAME $RELEASE_VERSION, built from commit $GITHUB_SHA. ARCHIVES.sha256 lists the SHA-256 of each archive; each archive carries a complete SHA256SUMS inventory.")
+          if [ "$RELEASE_DRAFT" = true ]; then flags+=(--draft); fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" "${assets[@]}"
+
+          # The tag must not have moved while the release was being created.
+          after=$(remote_tag_commit "$RELEASE_TAG") || fail "the release was created, but tag '$RELEASE_TAG' could not be read back. Check the release before anyone uses it."
+          [ "$after" = "$GITHUB_SHA" ] || fail "the release was created, but tag '$RELEASE_TAG' now points at ${after:-nothing} instead of $GITHUB_SHA. Withdraw the release."

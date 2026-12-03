@@ -1,7 +1,7 @@
 {
   "authority": "generated_non_authoritative_point_in_time",
-  "generated_at": "2026-12-03T13:43:32.186195+00:00",
-  "generation_id": "b513fefb479d1f76c207dba11f610a98",
+  "generated_at": "2026-12-03T20:11:23.532887+00:00",
+  "generation_id": "4ea942c01f18a98511a18f421806b7bc",
   "generator_version": "1.0.0",
   "limitations": [
     "Fingerprint proves declared byte identity, not correctness or authority.",
@@ -34,6 +34,7 @@
     ".agent/decisions/DEC-0012-explicit-modeling-and-review-guidance.md",
     ".agent/decisions/DEC-0013-bozzetta-and-bozi.md",
     ".agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md",
+    ".agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md",
     ".agent/decisions/README.md",
     ".agent/events/README.md",
     ".agent/events/events.jsonl",
@@ -66,6 +67,7 @@
     ".agent/evidence/EVD-0027-bozzetta-and-specialist-vocabulary.md",
     ".agent/evidence/EVD-0028-bozzetta-and-bozi.md",
     ".agent/evidence/EVD-0029-cli-first-language-tiers-and-packaging.md",
+    ".agent/evidence/EVD-0030-release-templates-and-offline-license-verifier.md",
     ".agent/evidence/README.md",
     ".agent/extensions/README.md",
     ".agent/extensions/registry.json",
@@ -90,6 +92,7 @@
     ".agent/reviews/REV-0012-architecture-verification.md",
     ".agent/reviews/REV-0013-reuse-boundary-guidance.md",
     ".agent/reviews/REV-0014-cli-first-language-tiers-and-packaging.md",
+    ".agent/reviews/REV-0015-release-templates-and-offline-license-verifier.md",
     ".agent/schema.json",
     ".agent/schemas/artifact-catalog.schema.json",
     ".agent/schemas/dossier-records.schema.json",
@@ -121,6 +124,7 @@
     ".agent/tasks/TASK-0018-bozzetta-and-specialist-vocabulary.md",
     ".agent/tasks/TASK-0019-bozzetta-and-bozi.md",
     ".agent/tasks/TASK-0020-cli-first-language-tiers-and-packaging.md",
+    ".agent/tasks/TASK-0021-release-templates-and-offline-license-verifier.md",
     ".agent/templates/artifact.json",
     ".agent/templates/checkpoint.md",
     ".agent/templates/decision.md",
@@ -156,6 +160,19 @@
     "docs/architecture/2026-09-26/verification/adoption-review.md",
     "docs/development/explicit-modeling-and-review-guidelines.md",
     "docs/development/interface-language-and-packaging-guidelines.md",
+    "docs/development/packaging-and-release/README.md",
+    "docs/development/packaging-and-release/archive-and-cli-contract.md",
+    "docs/development/packaging-and-release/license-verifier-vectors/README.md",
+    "docs/development/packaging-and-release/license-verifier-vectors/vectors.v1.json",
+    "docs/development/packaging-and-release/license-verifier-vectors/verify_vectors.py",
+    "docs/development/packaging-and-release/offline-license-verifier-spec.md",
+    "docs/development/packaging-and-release/templates/Containerfile.compiled.tmpl",
+    "docs/development/packaging-and-release/templates/Containerfile.python.tmpl",
+    "docs/development/packaging-and-release/templates/homebrew-formula-compiled.rb.tmpl",
+    "docs/development/packaging-and-release/templates/homebrew-formula-python.rb.tmpl",
+    "docs/development/packaging-and-release/templates/template-a-compiled-release.yml",
+    "docs/development/packaging-and-release/templates/template-b-python-bundle-release.yml",
+    "docs/development/packaging-and-release/templates/verify-release-archive.sh",
     "docs/development/reuse-and-boundary-guidelines.md",
     "imports/historical/README.md",
     "imports/historical/canonical-character-identities-v1.0/README.md",
@@ -476,5 +493,5 @@
     "standalone-capability-family-packet-v1/spec/terminology.md"
   ],
   "schema_version": "harness.generated-manifest.v1",
-  "source_fingerprint": "8462177c850e5523d7f2a206a6fa6a6c80ecaf9a152993dba65a20716d82c384"
+  "source_fingerprint": "2a5c90f31bbbbb5b1f97ca837f2aa2a2434658b3c0dc5e72454fb3f63695420f"
 }

@@ -1,0 +1,3190 @@
+# Template B - bundled Python CLI release
+#
+# Reusable GitHub Actions workflow (`on: workflow_call`). For each platform it
+# assembles a self-contained, relocatable bundle (a pinned python-build-standalone
+# interpreter, the locked wheels and any declared native tools), wraps it in the
+# uniform release archive of ../archive-and-cli-contract.md, verifies the archive
+# on a fresh native runner, and prepares draft distribution artifacts. A user of
+# the result installs no Python, pyenv, virtual environment or system tool.
+# Publishing is off by default.
+#
+# AUTHORITY AND GATES
+#   Local family engineering template under DEC-0014. It changes no byte, schema
+#   or pin of standalone-capability-family-packet-v1 and extracts no shared
+#   runtime (the shared SDK/framework policy stays Deferred). It selects no
+#   license (DEC-0009 FQ-012), provisions no signing key or trust root (DEC-0009
+#   FQ-005), reserves no public name, tap or registry (DEC-0008 FQ-004) and
+#   authorizes no publication. A run that publishes is an external effect that
+#   the capability owner must authorize explicitly.
+#
+# THIRD-PARTY RIGHTS GATE (DEC-0009 FQ-012) - MANDATORY, FAILS CLOSED
+#   Every bundle redistributes third-party components: the interpreter build,
+#   each wheel, and any native binary (Poppler, for example, is under a copyleft
+#   license with source obligations). `third_party_notices_dir` is therefore a
+#   required input, and the run stops before any download when it is missing or
+#   holds no non-empty file. The gate proves that notices are present. It cannot
+#   judge whether they are complete or correct: that remains the owner's
+#   per-source rights inventory and the legal/IP review. Each leg uploads
+#   bundled-components-<platform>.txt (artifact components-<platform>) as an aid
+#   for that inventory.
+#
+# HOW A CAPABILITY REPOSITORY CONSUMES THIS FILE (exact pin, no coupling)
+#   This file lives under docs/, so GitHub cannot call it in place. The owner
+#   copies it to .github/workflows/ and copies the support files it reads
+#   (verify-release-archive.sh, homebrew-formula-python.rb.tmpl,
+#   Containerfile.python.tmpl) to `templates_dir`, all from ONE family commit.
+#   The pin is recorded twice and checked on every run:
+#     templates_source_commit   the 40-character family commit, as an input
+#     <templates_dir>/TEMPLATES.sha256   `sha256sum` records of the copied files
+#   TEMPLATES.sha256 MUST also hold a record for this workflow copy itself,
+#   named by its path as seen from `templates_dir` (with the defaults:
+#   ../workflows/template-b-python-bundle-release.yml). Preflight fails closed
+#   when that record is missing or does not match the file at `workflow_path`,
+#   so the workflow that runs is covered by the same pin as the files it reads.
+#   The record proves that the copy has not drifted since vendoring; that the
+#   recorded digests are the family's is checked once, at vendoring time,
+#   against the exact `templates_source_commit` (see ../README.md).
+#   A capability moves to a newer template only by its own commit, so no
+#   capability release ever waits on, or changes with, another repository.
+#
+# INPUT FILES THE OWNER COMMITS (every byte that enters a bundle is pinned)
+#   pyproject_path        `requires-python` must equal `qualified_requires_python`
+#                         (default >=3.12,<3.15). A single-version pin such as
+#                         ==3.14.0 is refused in this public metadata unless
+#                         allow_single_patch_requires_python is set.
+#   lockfile_path         Runtime dependencies as a requirements-format lock:
+#                         every line `name==version --hash=sha256:...`, wheels
+#                         only. Example: `uv export --frozen --no-emit-project
+#                         --format requirements-txt`.
+#   build_lockfile_path   The build backend and its dependencies, same format.
+#   bundle_lock_path      One line per pinned input, whitespace-separated:
+#                           <kind> <platform> <sha256> <https-url>
+#                         kind `python`: exactly one per platform, an
+#                           *-install_only.tar.gz from a python-build-standalone
+#                           release (it unpacks to python/).
+#                         kind `native`: zero or more per platform, a tar.gz of
+#                           relocatable tools holding only bin/ and lib/. It is
+#                           merged into runtime/native/. The tools must find
+#                           their libraries relative to themselves, and two
+#                           native inputs may not provide the same path.
+#                         Lines starting with # are comments.
+#
+# PINNED INPUT ARCHIVES ARE INSPECTED BEFORE ANYTHING FROM THEM RUNS
+#   After its SHA-256 matches the bundle lock, each input archive is read by
+#   the runner's own python3 (standard library only, started with -I -S -B).
+#   That step reads typed tar headers and runs nothing from the archive. It
+#   refuses an absolute name, a `..` component, a backslash or control
+#   character, a device, FIFO or other special member, a repeated name, names
+#   that differ only by case, a member under a non-directory, and a hard or
+#   symbolic link whose target leaves the archive or forms a loop. It then
+#   writes each input into its own new directory: regular files and
+#   directories only, each link replaced by a copy of the file or tree it
+#   points at (a link whose target is absent is dropped and reported). Only
+#   then is the interpreter moved to runtime/python/ and each native input
+#   merged into runtime/native/, where a path that already exists stops the
+#   build. The bundled interpreter runs for the first time after all of this.
+#   The runner's python3 does nothing else; every other Python step runs the
+#   pinned interpreter that was just unpacked.
+#   One subtree of the interpreter archive is checked but not unpacked:
+#   python/share/terminfo. Its entries can differ only by case (N/ and n/),
+#   which the release archive verifier refuses and a case-insensitive file
+#   system cannot hold. A tool that uses curses reads the host's terminfo.
+#
+# LEAST PRIVILEGE AND RELEASE EVENTS
+#   - Every job runs with `contents: read` and nothing else. No job asks for a
+#     write scope or an OIDC token, so a caller never has to grant one. Each
+#     publishing step is carried only by a secret the owner passes on purpose.
+#     The release gate reads the remote tag with the read-only job token.
+#   - No build cache is read or written, and pip runs with --no-cache-dir. A
+#     fork can therefore never poison a trusted cache.
+#   - POSITIVE EVENT ALLOWLIST. The jobs that sign, push an image, create the
+#     image index or publish a release run only for these caller events:
+#       workflow_dispatch
+#       push of a tag (github.ref starts with refs/tags/)
+#       release
+#     and only when github.event.pull_request is null. Every other event builds
+#     and verifies but can never sign or publish: pull_request,
+#     pull_request_target, issue_comment (whose payload carries no pull_request
+#     object, which is why a negative check alone is not enough), workflow_run,
+#     schedule, merge_group and a plain branch push are all outside the list.
+#     Each privileged job repeats the allowlist in its `if:` and again in shell.
+#   - TAG-COMMIT EQUALITY. The release tag is never created here. The release
+#     gate and the publish job read the tag from the remote and require its
+#     peeled commit to equal the commit this run built and verified. A run
+#     started from a tag must be started from the release tag itself.
+#   - Call this workflow only from events that check out trusted code. Do not
+#     call it from `pull_request_target`, and do not pass `secrets: inherit`.
+#   - Inputs reach shell steps through environment variables, never through
+#     inline expression expansion. List inputs are split into arrays, every
+#     element is checked against an allowlist, and nothing is expanded unquoted.
+#   - Release inputs (manifest, LICENSE, SKILL.md, notices, lockfiles,
+#     templates) are read from the checkout without following any symbolic link.
+#
+# ACTION PINS - the owner audits these in the consuming repository
+#   Each `uses:` is pinned to a full commit SHA. The SHAs below were read from
+#   the upstream tags on 2026-12-03. Before first use, and at every template
+#   update, confirm each SHA against the upstream repository and the owner's
+#   allow-list; a tag comment is not evidence.
+#     actions/checkout            3d3c42e5aac5ba805825da76410c181273ba90b1  v7.0.1
+#     actions/upload-artifact     cf430e030ddbb5b0abf93d22962f4752f3646cd9  v7.0.2
+#     actions/download-artifact   9000827ccba6bdab643e8b6fd33ac0654aef8333  v8.0.2
+#   No third-party action is used. Runner labels are inputs because hosted
+#   images change; confirm that each label still exists, that every bundle
+#   runner carries curl and a python3 of 3.8 or later (macOS runners also otool
+#   and lipo), and that the Linux coordinating runner carries jq, git 2.31 or
+#   later, gh, Docker and ruby.
+#   Every artifact is downloaded by its exact name into its own directory. No
+#   job uses a name pattern or merges artifacts.
+#
+# PLATFORM NOTES
+#   - Platforms: macos-arm64, macos-x86_64, linux-x86_64 and linux-arm64.
+#   - Windows is NOT built by this template, and preflight rejects
+#     windows-x86_64. The archive contract names bin/<tool>.exe on Windows. A
+#     .cmd batch launcher is not that entry point: cmd.exe re-reads the
+#     arguments, which breaks the direct-argv contract. A Windows Python bundle
+#     therefore needs a qualified native .exe launcher that starts the bundled
+#     interpreter with the caller's argument vector unchanged; this template
+#     generates none, and the verifier accepts no batch launcher.
+#   - Linux bundles use the glibc interpreter builds and manylinux wheels. They
+#     need a glibc host; a musl host such as Alpine is not served.
+#   - Bundled native tools may load only libraries inside the bundle and the
+#     operating system's own (glibc on Linux, /usr/lib and /System/Library on
+#     macOS). A tool that needs libstdc++ or libgcc_s carries its own copy. The
+#     native audit in the `bundle` job fails otherwise, and it fails closed
+#     when it cannot read a file: on macOS every otool and lipo call must
+#     succeed, and each @loader_path, @executable_path and @rpath reference
+#     must resolve to a file inside the staged bundle; on Linux the ELF headers
+#     are read directly, the program interpreter must be the glibc loader, and
+#     each other NEEDED library must be found through an $ORIGIN-relative
+#     RPATH or RUNPATH inside the staged bundle. The audit reads load commands
+#     on the build runner; the verification legs are what start the tools.
+#   - A release archive holds regular files only; no bytecode is shipped, so
+#     the first import of each module compiles in memory.
+#
+# VERIFICATION AND THE OFFLINE CLAIM (what each leg does and does not prove)
+#   Every platform gets a host leg: a fresh native runner, a stripped
+#   environment, PATH=/usr/bin:/bin and verify-release-archive.sh --run-cli.
+#   That is a clean-PATH host smoke test. It does NOT deny network access, so
+#   it is no evidence that the tool works offline. Hosted macOS and Ubuntu
+#   runners also keep a python3 in /usr/bin, so the host leg alone cannot show
+#   a host without Python; the launcher never looks up an interpreter on PATH.
+#   A Linux leg additionally runs the network-denied container qualification
+#   when `clean_host_image` is set: the same verifier inside a container with
+#   --network none, a read-only root and no Python. Only that run is offline
+#   evidence.
+#   Each leg records which of the two ran in its receipt, the summary names
+#   it, and the workflow output `network_denied_verification` says all, partial
+#   or none. With `require_network_denied_verify: true` the plan fails closed
+#   for any platform that has no network-denied environment here (macOS) and
+#   nothing is signed or published without that evidence.
+#   The verifier runs `discover --json` once and compares that captured output
+#   with the shipped manifest.json; no job repeats that comparison.
+#   The skill drift check runs on every platform, against that platform's
+#   shipped launcher and SKILL.md.
+#
+# RELEASE SET (what may be signed or published)
+#   Each bundle leg uploads exactly one file, its archive, and records its
+#   SHA-256. Each verification leg downloads that one artifact by name, checks
+#   the digest, and records a receipt. `collect` downloads each planned
+#   platform's artifact by its exact name into that platform's own directory,
+#   requires exactly one file with the expected name and the receipt's digest,
+#   and builds ARCHIVES.sha256 from that verified list only. The set is then
+#   fixed by the SHA-256 of ARCHIVES.sha256. Each later job re-checks the
+#   downloaded files against that value and refuses any extra, missing or
+#   altered file.
+#
+# ARCHIVE-LEVEL SIGNING HOOK (optional, off by default)
+#   With `sign_archive: true` the `sign` job runs the owner's `sign_command`
+#   after verification and before any publication. Nothing is pushed to a
+#   registry and no release is created until it has succeeded. The hook gets:
+#     RELEASE_ARCHIVES_DIR   the archives, ARCHIVES.sha256 (digest of each final
+#                            archive), RELEASE-IDENTITY.txt and
+#                            inventories/<archive>.SHA256SUMS
+#     RELEASE_IDENTITY_FILE  RELEASE-IDENTITY.txt: schema, repository, tool,
+#                            version, commit and the SHA-256 of ARCHIVES.sha256
+#     ARCHIVES_SHA256_FILE   ARCHIVES.sha256
+#     RELEASE_REPOSITORY, RELEASE_TOOL, RELEASE_VERSION, RELEASE_COMMIT_SHA
+#     SIGNATURE_OUTPUT_DIR   where it must write at least one non-empty regular
+#                            file, flat, with plain names
+#     SIGNING_KEY_REF        the `signing_key_ref` secret (a key reference such
+#                            as a KMS URI is preferable to key material). The
+#                            job fails closed when it is empty.
+#   The owner's `sign_verify_command` then runs WITHOUT the secret and with the
+#   same variables. It must exit 0 only when the signature or attestation is
+#   valid for exactly that repository, tool, version and commit and for the
+#   exact bytes of ARCHIVES_SHA256_FILE. The job proves that this check can
+#   fail: it runs the command again with an altered RELEASE_COMMIT_SHA and with
+#   an altered ARCHIVES.sha256, and both runs must exit non-zero. A signing
+#   request with no `sign_verify_command` fails at preflight.
+#   This authenticates the release artifact for distribution only. It is not
+#   the capability-result trust of DEC-0009 FQ-005, which stays with each
+#   consumer's own policy. The template holds no key, names no signer and
+#   chooses no trust root. A keyless or OIDC-based scheme needs permissions this
+#   template never requests; run it in the caller's own job on these artifacts.
+
+name: Template B - bundled Python CLI release
+
+on:
+  workflow_call:
+    inputs:
+      tool_name:
+        description: "Executable name. The archive entry point is bin/<tool_name>."
+        required: true
+        type: string
+      version:
+        description: "Release version, MAJOR.MINOR.PATCH with an optional -prerelease. `--version` must print '<tool_name> <version>'."
+        required: true
+        type: string
+      module:
+        description: "Python module the launcher runs with -m, for example example_tool.cli."
+        required: true
+        type: string
+      lockfile_path:
+        description: "Committed, hash-pinned requirements-format lock of the runtime dependencies."
+        required: true
+        type: string
+      build_lockfile_path:
+        description: "Committed, hash-pinned requirements-format lock of the build backend."
+        required: true
+        type: string
+      bundle_lock_path:
+        description: "Committed lock of the interpreter and native inputs: <kind> <platform> <sha256> <https-url> per line."
+        required: true
+        type: string
+      manifest_path:
+        description: "Static manifest.json to ship. It must be readable without running the tool, and `discover --json` must emit the same object."
+        required: true
+        type: string
+      license_path:
+        description: "The owner's LICENSE file. The slot is required; this template selects no terms (DEC-0009 FQ-012)."
+        required: true
+        type: string
+      third_party_notices_dir:
+        description: "Directory of third-party notices from the owner's completed rights inventory. Mandatory: a bundle always redistributes third-party components (DEC-0009 FQ-012). Regular files and directories only."
+        required: true
+        type: string
+      templates_source_commit:
+        description: "Full 40-character family repository commit that the vendored templates were copied from."
+        required: true
+        type: string
+      templates_dir:
+        description: "Directory holding the vendored support files and TEMPLATES.sha256."
+        required: false
+        type: string
+        default: ".github/packaging"
+      workflow_path:
+        description: "Repository path of this vendored workflow file. TEMPLATES.sha256 must hold its record, named as seen from templates_dir."
+        required: false
+        type: string
+        default: ".github/workflows/template-b-python-bundle-release.yml"
+      project_dir:
+        description: "Directory of the Python project to build."
+        required: false
+        type: string
+        default: "."
+      pyproject_path:
+        description: "The project's pyproject.toml."
+        required: false
+        type: string
+        default: "pyproject.toml"
+      qualified_requires_python:
+        description: "The interpreter range the owner has actually qualified. pyproject.toml must declare exactly this."
+        required: false
+        type: string
+        default: ">=3.12,<3.15"
+      allow_single_patch_requires_python:
+        description: "Explicit owner exception that permits a single-version requires-python such as ==3.14.0."
+        required: false
+        type: boolean
+        default: false
+      allow_outside_family_python_range:
+        description: "Explicit owner exception (FQ-009) that permits a requires-python reaching outside 3.12 to 3.14."
+        required: false
+        type: boolean
+        default: false
+      package_index_url:
+        description: "Package index for the hash-checked wheel download. Empty uses the default index."
+        required: false
+        type: string
+        default: ""
+      skill_path:
+        description: "Optional SKILL.md. Shipped only when this is set and skill_drift_check_command passes on every platform."
+        required: false
+        type: string
+        default: ""
+      skill_drift_check_command:
+        description: "Repository-provided command that fails on any drift between SKILL.md and the bundled CLI. It runs once per platform and receives PLECTARIUM_TOOL_BIN and PLECTARIUM_SKILL_PATH, both inside that platform's unpacked archive. Required with skill_path."
+        required: false
+        type: string
+        default: ""
+      platforms:
+        description: "Platforms to build, separated by spaces or newlines. Each must be one of macos-arm64, macos-x86_64, linux-x86_64, linux-arm64. windows-x86_64 is rejected: a Windows Python bundle needs a qualified native .exe launcher, which this template does not generate."
+        required: false
+        type: string
+        default: "macos-arm64 macos-x86_64 linux-x86_64 linux-arm64"
+      runner_macos_arm64:
+        description: "Runner label for macos-arm64."
+        required: false
+        type: string
+        default: "macos-15"
+      runner_macos_x86_64:
+        description: "Runner label for macos-x86_64."
+        required: false
+        type: string
+        default: "macos-15-intel"
+      runner_linux_x86_64:
+        description: "Runner label for linux-x86_64 and for the coordinating jobs."
+        required: false
+        type: string
+        default: "ubuntu-24.04"
+      runner_linux_arm64:
+        description: "Runner label for linux-arm64."
+        required: false
+        type: string
+        default: "ubuntu-24.04-arm"
+      generate_sbom:
+        description: "Ship SBOM.spdx.json. Requires sbom_command."
+        required: false
+        type: boolean
+        default: false
+      sbom_command:
+        description: "Owner command that writes an SPDX JSON document for the bundle in $STAGE to $SBOM_OUTPUT using an exactly pinned generator. This template pins no generator."
+        required: false
+        type: string
+        default: ""
+      sign_archive:
+        description: "Run the owner's archive-level signing hook. Requires sign_command, sign_verify_command and the signing_key_ref secret. Runs only for an allowlisted release event."
+        required: false
+        type: boolean
+        default: false
+      sign_command:
+        description: "Owner command for the signing hook (see the header for its contract)."
+        required: false
+        type: string
+        default: ""
+      sign_verify_command:
+        description: "Owner command that exits 0 only when the signature or attestation in $SIGNATURE_OUTPUT_DIR is valid for exactly RELEASE_REPOSITORY, RELEASE_TOOL, RELEASE_VERSION and RELEASE_COMMIT_SHA and for the exact bytes of $ARCHIVES_SHA256_FILE. It runs without the signing secret. Required with sign_archive."
+        required: false
+        type: string
+        default: ""
+      publish_release:
+        description: "Create a GitHub release with the archives. Requires the release_token secret and an existing remote tag at the built commit. Runs only for an allowlisted release event."
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: "Existing tag to publish under. Empty means v<version>. The tag is never created here; its commit must equal the commit this run builds."
+        required: false
+        type: string
+        default: ""
+      release_draft:
+        description: "Create the release as a draft, so that a person still has to publish it."
+        required: false
+        type: boolean
+        default: true
+      release_base_url:
+        description: "Base URL the archives are served under, used by the draft formula. Empty means this repository's release download URL for release_tag."
+        required: false
+        type: string
+        default: ""
+      homebrew_formula_name:
+        description: "Render a draft Homebrew formula with this name. Needs all four platforms. Nothing is pushed to a tap."
+        required: false
+        type: string
+        default: ""
+      homebrew_description:
+        description: "Formula description: one line, at most 80 characters."
+        required: false
+        type: string
+        default: ""
+      homebrew_native_formulae:
+        description: "Homebrew formulae for OPTIONAL external tools, separated by spaces, rendered as depends_on lines. Never a tool the standalone archive needs: the archive stays self-contained, and its own runtime/native/ is what the tool uses. Empty renders no dependency."
+        required: false
+        type: string
+        default: ""
+      homepage_url:
+        description: "https home page URL for the formula."
+        required: false
+        type: string
+        default: ""
+      license_spdx:
+        description: "The owner's SPDX license for the formula and the image label. With homebrew_formula_name it must be ONE SPDX identifier such as MIT or Apache-2.0: a compound expression (AND, OR, WITH) needs Homebrew's Ruby DSL and is not rendered. Leave empty until terms are selected (DEC-0009 FQ-012); nothing is guessed."
+        required: false
+        type: string
+        default: ""
+      oci_image_ref:
+        description: "Build an OCI image for each Linux platform under this repository reference without a tag, for example ghcr.io/plectarium/example-tool. An intended name only (DEC-0008 FQ-004)."
+        required: false
+        type: string
+        default: ""
+      oci_runtime_base:
+        description: "Minimal glibc runtime base with /bin/sh, pinned by digest (name@sha256:...). Required with oci_image_ref."
+        required: false
+        type: string
+        default: ""
+      oci_verify_base:
+        description: "POSIX userland image pinned by digest, used only to verify the archive during the image build. Required with oci_image_ref."
+        required: false
+        type: string
+        default: ""
+      push_oci_image:
+        description: "Push the images and a multi-platform index. Requires oci_registry_username, the oci_registry_token secret and an existing remote tag at the built commit. Runs only for an allowlisted release event, and only after the signing hook when sign_archive is true."
+        required: false
+        type: boolean
+        default: false
+      oci_registry_username:
+        description: "Registry user name for the push."
+        required: false
+        type: string
+        default: ""
+      clean_host_image:
+        description: "Optional digest-pinned glibc image with a POSIX userland and no Python. Linux legs then run the network-denied container qualification inside it: no network, read-only root. Without it no leg denies network access."
+        required: false
+        type: string
+        default: ""
+      require_network_denied_verify:
+        description: "Fail closed unless every planned platform passes the network-denied container qualification. Needs clean_host_image and Linux platforms only: this template has no network-denied environment on macOS runners."
+        required: false
+        type: boolean
+        default: false
+      artifact_retention_days:
+        description: "Retention of the build artifacts in days."
+        required: false
+        type: number
+        default: 7
+    secrets:
+      signing_key_ref:
+        description: "Owner-provisioned signing key reference for the signing hook. Read only by the hook step of the sign job."
+        required: false
+      release_token:
+        description: "Owner-provisioned token allowed to create a release in this repository. Read only by the publish job."
+        required: false
+      oci_registry_token:
+        description: "Owner-provisioned registry token. Read only by the gated push jobs."
+        required: false
+    outputs:
+      release_tag:
+        description: "Tag a release would be published under."
+        value: ${{ jobs.plan.outputs.release_tag }}
+      archive_digests:
+        description: "JSON object mapping each verified archive file name to its SHA-256."
+        value: ${{ jobs.collect.outputs.archive_digests }}
+      archives_sha256:
+        description: "SHA-256 of ARCHIVES.sha256, the value that fixes the verified release set."
+        value: ${{ jobs.collect.outputs.archives_sha256 }}
+      network_denied_verification:
+        description: "all, partial or none: how many planned platforms passed the network-denied container qualification. A host leg alone never denies network access."
+        value: ${{ jobs.collect.outputs.network_denied }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TOOL_NAME: ${{ inputs.tool_name }}
+  RELEASE_VERSION: ${{ inputs.version }}
+  PY_MODULE: ${{ inputs.module }}
+  LOCKFILE_PATH: ${{ inputs.lockfile_path }}
+  BUILD_LOCKFILE_PATH: ${{ inputs.build_lockfile_path }}
+  BUNDLE_LOCK_PATH: ${{ inputs.bundle_lock_path }}
+  MANIFEST_PATH: ${{ inputs.manifest_path }}
+  LICENSE_PATH: ${{ inputs.license_path }}
+  THIRD_PARTY_NOTICES_DIR: ${{ inputs.third_party_notices_dir }}
+  TEMPLATES_SOURCE_COMMIT: ${{ inputs.templates_source_commit }}
+  TEMPLATES_DIR: ${{ inputs.templates_dir }}
+  WORKFLOW_PATH: ${{ inputs.workflow_path }}
+  PROJECT_DIR: ${{ inputs.project_dir }}
+  PYPROJECT_PATH: ${{ inputs.pyproject_path }}
+  QUALIFIED_REQUIRES_PYTHON: ${{ inputs.qualified_requires_python }}
+  ALLOW_SINGLE_PATCH_REQUIRES_PYTHON: ${{ inputs.allow_single_patch_requires_python }}
+  ALLOW_OUTSIDE_FAMILY_PYTHON_RANGE: ${{ inputs.allow_outside_family_python_range }}
+  PACKAGE_INDEX_URL: ${{ inputs.package_index_url }}
+  SKILL_PATH: ${{ inputs.skill_path }}
+  SKILL_DRIFT_CHECK_COMMAND: ${{ inputs.skill_drift_check_command }}
+  PLATFORMS: ${{ inputs.platforms }}
+  GENERATE_SBOM: ${{ inputs.generate_sbom }}
+  SBOM_COMMAND: ${{ inputs.sbom_command }}
+  SIGN_ARCHIVE: ${{ inputs.sign_archive }}
+  SIGN_COMMAND: ${{ inputs.sign_command }}
+  SIGN_VERIFY_COMMAND: ${{ inputs.sign_verify_command }}
+  PUBLISH_RELEASE: ${{ inputs.publish_release }}
+  RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+  RELEASE_DRAFT: ${{ inputs.release_draft }}
+  RELEASE_BASE_URL: ${{ inputs.release_base_url }}
+  HOMEBREW_FORMULA_NAME: ${{ inputs.homebrew_formula_name }}
+  HOMEBREW_DESCRIPTION: ${{ inputs.homebrew_description }}
+  HOMEBREW_NATIVE_FORMULAE: ${{ inputs.homebrew_native_formulae }}
+  HOMEPAGE_URL: ${{ inputs.homepage_url }}
+  LICENSE_SPDX: ${{ inputs.license_spdx }}
+  OCI_IMAGE_REF: ${{ inputs.oci_image_ref }}
+  OCI_RUNTIME_BASE: ${{ inputs.oci_runtime_base }}
+  OCI_VERIFY_BASE: ${{ inputs.oci_verify_base }}
+  PUSH_OCI_IMAGE: ${{ inputs.push_oci_image }}
+  OCI_REGISTRY_USERNAME: ${{ inputs.oci_registry_username }}
+  CLEAN_HOST_IMAGE: ${{ inputs.clean_host_image }}
+  REQUIRE_NETWORK_DENIED_VERIFY: ${{ inputs.require_network_denied_verify }}
+  IS_PULL_REQUEST: ${{ github.event.pull_request != null }}
+  # The positive release-event allowlist, as one value for summaries and for
+  # the shell re-check. The `if:` of every privileged job spells it out again.
+  RELEASE_EVENT_ALLOWED: ${{ github.event.pull_request == null && (github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))) }}
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Validate inputs, check the template pin and enforce the release gates
+  #    before anything is downloaded.
+  # ---------------------------------------------------------------------------
+  plan:
+    name: Plan and preflight gates
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      oci_matrix: ${{ steps.plan.outputs.oci_matrix }}
+      platform_list: ${{ steps.plan.outputs.platform_list }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      source_commit: ${{ steps.plan.outputs.source_commit }}
+      source_date_epoch: ${{ steps.plan.outputs.source_date_epoch }}
+    steps:
+      - name: Check out the capability repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate inputs, the template pin and the release gates
+        id: plan
+        env:
+          RUNNER_MACOS_ARM64: ${{ inputs.runner_macos_arm64 }}
+          RUNNER_MACOS_X86_64: ${{ inputs.runner_macos_x86_64 }}
+          RUNNER_LINUX_X86_64: ${{ inputs.runner_linux_x86_64 }}
+          RUNNER_LINUX_ARM64: ${{ inputs.runner_linux_arm64 }}
+          # Where the workflow file that defines this job comes from, when the
+          # server reports it. Empty on servers without these properties.
+          JOB_WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
+          JOB_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          JOB_WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # No pathname expansion anywhere in this step.
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template B preflight::$*"; exit 1; }
+          matches() { [[ "$1" =~ $2 ]]; }
+          pinned() { matches "$1" '^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$'; }
+          # Split a list input on blanks and newlines into `items`. `read` splits
+          # on IFS only: it expands no pattern and runs nothing.
+          split_list() { items=(); IFS=$' \t\n' read -r -d '' -a items <<<"$1" || true; }
+          # A repository-relative path of plain components, none of which is a
+          # symbolic link, so nothing read through it can leave the checkout.
+          relative() {
+            local label=$1 path=$2 walk='' part
+            local -a parts=()
+            case "$path" in
+              '' | /* | -* | *..* | *\\* | *[[:cntrl:]]*) fail "$label must be a repository-relative path without '..': '$path'" ;;
+            esac
+            IFS=/ read -r -a parts <<<"$path"
+            for part in ${parts[@]+"${parts[@]}"}; do
+              case "$part" in '' | .) continue ;; esac
+              walk="${walk:+$walk/}$part"
+              [ ! -L "$walk" ] || fail "$label passes through a symbolic link ($walk). Release inputs are read from the checkout only."
+            done
+          }
+          regular() { [ -f "$2" ] && [ ! -L "$2" ] || fail "$1 is not a regular file: $2"; }
+          # The path with its empty and '.' components removed.
+          plain() {
+            local out='' part
+            local -a parts=()
+            IFS=/ read -r -a parts <<<"$1"
+            for part in ${parts[@]+"${parts[@]}"}; do
+              case "$part" in '' | .) ;; *) out="${out:+$out/}$part" ;; esac
+            done
+            printf '%s' "$out"
+          }
+          # Path of file $2 as seen from directory $1. Both passed `relative`,
+          # so component arithmetic is exact.
+          seen_from() {
+            local -a from=() to=()
+            local i=0 n out=''
+            IFS=/ read -r -a from <<<"$(plain "$1")"
+            IFS=/ read -r -a to <<<"$(plain "$2")"
+            while [ "$i" -lt "${#from[@]}" ] && [ "$i" -lt $((${#to[@]} - 1)) ] && [ "${from[$i]}" = "${to[$i]}" ]; do
+              i=$((i + 1))
+            done
+            n=$i
+            while [ "$n" -lt "${#from[@]}" ]; do out="../$out"; n=$((n + 1)); done
+            n=$i
+            while [ "$n" -lt "${#to[@]}" ]; do
+              out="$out${to[$n]}"
+              n=$((n + 1))
+              [ "$n" -ge "${#to[@]}" ] || out="$out/"
+            done
+            printf '%s' "$out"
+          }
+
+          matches "$TOOL_NAME" '^[a-z0-9][a-z0-9._-]{0,63}$' || fail "tool_name must match [a-z0-9][a-z0-9._-]{0,63}"
+          matches "$RELEASE_VERSION" '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.]+)?$' || fail "version must be MAJOR.MINOR.PATCH with an optional -prerelease"
+          matches "$PY_MODULE" '^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$' || fail "module must be a dotted Python module name"
+          matches "$TEMPLATES_SOURCE_COMMIT" '^[0-9a-f]{40}$' || fail "templates_source_commit must be a full 40-character commit SHA"
+          if matches "$TEMPLATES_SOURCE_COMMIT" '^0{40}$'; then
+            fail "templates_source_commit is the all-zero example value; record the real family commit"
+          fi
+          matches "$PACKAGE_INDEX_URL" '^(https://[A-Za-z0-9._~/:-]+)?$' || fail "package_index_url must be an https URL without credentials"
+          relative lockfile_path "$LOCKFILE_PATH"
+          relative build_lockfile_path "$BUILD_LOCKFILE_PATH"
+          relative bundle_lock_path "$BUNDLE_LOCK_PATH"
+          relative manifest_path "$MANIFEST_PATH"
+          relative license_path "$LICENSE_PATH"
+          relative third_party_notices_dir "$THIRD_PARTY_NOTICES_DIR"
+          relative templates_dir "$TEMPLATES_DIR"
+          relative workflow_path "$WORKFLOW_PATH"
+          relative project_dir "$PROJECT_DIR"
+          relative pyproject_path "$PYPROJECT_PATH"
+          [ -z "$SKILL_PATH" ] || relative skill_path "$SKILL_PATH"
+
+          # Third-party rights gate (DEC-0009 FQ-012). First, and fail closed.
+          [ -d "$THIRD_PARTY_NOTICES_DIR" ] ||
+            fail "third_party_notices_dir is missing. A bundle redistributes the interpreter build, wheels and any native binaries; DEC-0009 FQ-012 requires the completed per-source rights inventory and notices before a bundle is built."
+          [ -z "$(cd "$THIRD_PARTY_NOTICES_DIR" && find . -mindepth 1 ! -type f ! -type d -print -quit)" ] ||
+            fail "third_party_notices_dir holds a symbolic link or a special file. Only regular files and directories are copied."
+          [ -n "$(cd "$THIRD_PARTY_NOTICES_DIR" && find . -type f -size +0c -print -quit)" ] ||
+            fail "third_party_notices_dir holds no non-empty file. A bundle redistributes the interpreter build, wheels and any native binaries; DEC-0009 FQ-012 requires the completed per-source rights inventory and notices before a bundle is built."
+
+          # The checkout must be the event commit. Every later job builds,
+          # verifies, signs or publishes exactly this commit.
+          source_commit=$(git rev-parse 'HEAD^{commit}')
+          [ "$source_commit" = "$GITHUB_SHA" ] || fail "the checkout is at $source_commit, not at the event commit $GITHUB_SHA"
+
+          # Exact pin: the vendored support files AND this workflow file must
+          # match their recorded digests.
+          [ -d "$TEMPLATES_DIR" ] || fail "templates_dir is not a directory: $TEMPLATES_DIR"
+          record="$TEMPLATES_DIR/TEMPLATES.sha256"
+          [ -f "$record" ] && [ ! -L "$record" ] || fail "missing $record (the pin record of the vendored templates)"
+          if grep -q -v -E '^[0-9a-f]{64}  [A-Za-z0-9._/-]+$' "$record"; then
+            fail "TEMPLATES.sha256 may hold only '<sha256><two spaces><path>' records"
+          fi
+          (cd "$TEMPLATES_DIR" && sha256sum --check --strict TEMPLATES.sha256) || fail "vendored templates differ from TEMPLATES.sha256"
+          regular workflow_path "$WORKFLOW_PATH"
+          workflow_record=$(seen_from "$TEMPLATES_DIR" "$WORKFLOW_PATH")
+          needed=(verify-release-archive.sh "$workflow_record")
+          [ -z "$HOMEBREW_FORMULA_NAME" ] || needed+=(homebrew-formula-python.rb.tmpl)
+          [ -z "$OCI_IMAGE_REF" ] || needed+=(Containerfile.python.tmpl)
+          for file in "${needed[@]}"; do
+            regular "vendored template" "$TEMPLATES_DIR/$file"
+            digest=$(sha256sum <"$TEMPLATES_DIR/$file" | cut -c1-64)
+            [ "$(grep -c -F -x -e "$digest  $file" "$record")" = 1 ] ||
+              fail "TEMPLATES.sha256 must hold exactly one matching record '<sha256>  $file'. The record for the workflow file itself is required: add it as '$workflow_record'."
+          done
+          # When the server says which workflow file defines this job, it must
+          # be the file whose digest was just checked, at this commit.
+          if [ -n "$JOB_WORKFLOW_REPOSITORY" ] && [ "$JOB_WORKFLOW_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
+            fail "this workflow runs from $JOB_WORKFLOW_REPOSITORY, not from this repository. Vendor it and call it as ./$WORKFLOW_PATH so the pin covers the file that runs."
+          fi
+          if [ -n "$JOB_WORKFLOW_FILE_PATH" ] && [ "$(plain "$JOB_WORKFLOW_FILE_PATH")" != "$(plain "$WORKFLOW_PATH")" ]; then
+            fail "this workflow runs from $JOB_WORKFLOW_FILE_PATH, but workflow_path names $WORKFLOW_PATH. Set workflow_path to the file that runs."
+          fi
+          if [ -n "$JOB_WORKFLOW_SHA" ] && [ "$JOB_WORKFLOW_SHA" != "$source_commit" ]; then
+            fail "this workflow runs from commit $JOB_WORKFLOW_SHA, but the pin was checked at $source_commit"
+          fi
+          if [ -z "$JOB_WORKFLOW_FILE_PATH" ]; then
+            if [ "${GITHUB_ACTIONS:-}" = true ]; then
+              fail "GitHub Actions did not report job.workflow_file_path; refusing to continue without verifying which reusable workflow file actually ran."
+            else
+              echo "::notice::Local dry-run outside GitHub Actions: checked the pin for the declared workflow_path ($WORKFLOW_PATH)."
+            fi
+          fi
+
+          # Remaining gates. Each one fails closed.
+          regular license_path "$LICENSE_PATH"
+          [ -s "$LICENSE_PATH" ] || fail "license_path is empty. LICENSE carries the owner's selected terms; this template selects none (DEC-0009 FQ-012)."
+          regular manifest_path "$MANIFEST_PATH"
+          jq -e 'type == "object"' "$MANIFEST_PATH" >/dev/null || fail "manifest_path is not a JSON object: $MANIFEST_PATH"
+          [ -d "$PROJECT_DIR" ] || fail "project_dir is not a directory: $PROJECT_DIR"
+          for file in "$PYPROJECT_PATH" "$LOCKFILE_PATH" "$BUILD_LOCKFILE_PATH" "$BUNDLE_LOCK_PATH"; do
+            regular "release input" "$file"
+            git ls-files --error-unmatch -- "$file" >/dev/null 2>&1 || fail "$file is not a committed file. Lockfiles and pyproject.toml must be committed."
+          done
+          if [ -n "$SKILL_PATH" ]; then
+            regular skill_path "$SKILL_PATH"
+            [ -s "$SKILL_PATH" ] || fail "skill_path is empty: $SKILL_PATH"
+            [ -n "$SKILL_DRIFT_CHECK_COMMAND" ] || fail "skill_path needs skill_drift_check_command. A skill ships only after a drift check against the bundled CLI passes on every platform."
+          fi
+          if [ "$GENERATE_SBOM" = true ] && [ -z "$SBOM_COMMAND" ]; then fail "generate_sbom needs sbom_command"; fi
+          if [ "$SIGN_ARCHIVE" = true ]; then
+            [ -n "$SIGN_COMMAND" ] || fail "sign_archive needs sign_command"
+            [ -n "$SIGN_VERIFY_COMMAND" ] || fail "sign_archive needs sign_verify_command. A signature that this run cannot check against the release identity is never published."
+          fi
+          if [ -n "$CLEAN_HOST_IMAGE" ]; then pinned "$CLEAN_HOST_IMAGE" || fail "clean_host_image must be pinned as name@sha256:<digest>"; fi
+
+          # Bundle lock: shape of every line.
+          awk '
+            /^[[:space:]]*(#|$)/ { next }
+            NF != 4 { printf "line %d: expected <kind> <platform> <sha256> <https-url>\n", NR; bad = 1; next }
+            $1 != "python" && $1 != "native" { printf "line %d: kind must be python or native\n", NR; bad = 1 }
+            $3 !~ /^[0-9a-f]+$/ || length($3) != 64 { printf "line %d: sha256 must be 64 lowercase hex digits\n", NR; bad = 1 }
+            $4 !~ /^https:\/\/[A-Za-z0-9._~\/%+-]+$/ { printf "line %d: url must be https without credentials or query\n", NR; bad = 1 }
+            END { exit bad }' "$BUNDLE_LOCK_PATH" || fail "bundle_lock_path is malformed (see above)"
+
+          # Platform matrix. Every element must be an exact member of the list.
+          split_list "$PLATFORMS"
+          platforms=(${items[@]+"${items[@]}"})
+          [ "${#platforms[@]}" -gt 0 ] || fail "platforms is empty"
+          matrix='[]'
+          oci_matrix='[]'
+          seen=' '
+          for platform in "${platforms[@]}"; do
+            oci_arch=''
+            case "$platform" in
+              macos-arm64) runner=$RUNNER_MACOS_ARM64 ;;
+              macos-x86_64) runner=$RUNNER_MACOS_X86_64 ;;
+              linux-x86_64) runner=$RUNNER_LINUX_X86_64 oci_arch=amd64 ;;
+              linux-arm64) runner=$RUNNER_LINUX_ARM64 oci_arch=arm64 ;;
+              windows-x86_64)
+                fail "Template B does not build windows-x86_64. The archive contract names bin/<tool>.exe on Windows, and a .cmd batch launcher is not that entry point: cmd.exe re-reads the arguments, which breaks the direct-argv contract. A Windows Python bundle needs a qualified native .exe launcher, which this template does not generate. Remove windows-x86_64 from platforms."
+                ;;
+              *) fail "unsupported platform: '$platform' (allowed: macos-arm64 macos-x86_64 linux-x86_64 linux-arm64)" ;;
+            esac
+            case "$seen" in *" $platform "*) fail "platform listed twice: $platform" ;; esac
+            seen="$seen$platform "
+            [ -n "$runner" ] || fail "no runner label for $platform"
+            interpreters=$(awk -v platform="$platform" '!/^[[:space:]]*(#|$)/ && $1 == "python" && $2 == platform { n++ } END { print n + 0 }' "$BUNDLE_LOCK_PATH")
+            [ "$interpreters" -eq 1 ] || fail "bundle_lock_path must name exactly one python archive for $platform (found $interpreters)"
+            matrix=$(jq -c --arg platform "$platform" --arg runner "$runner" --arg key "${platform//-/_}" \
+              '. + [{platform: $platform, runner: $runner, key: $key}]' <<<"$matrix")
+            if [ -n "$oci_arch" ]; then
+              oci_matrix=$(jq -c --arg platform "$platform" --arg runner "$runner" --arg arch "$oci_arch" \
+                '. + [{platform: $platform, runner: $runner, oci_arch: $arch}]' <<<"$oci_matrix")
+            fi
+          done
+          platform_list=$(jq -c -n '$ARGS.positional' --args "${platforms[@]}")
+
+          # Offline evidence. Only the Linux container leg denies network access.
+          if [ "$REQUIRE_NETWORK_DENIED_VERIFY" = true ]; then
+            [ -n "$CLEAN_HOST_IMAGE" ] || fail "require_network_denied_verify needs clean_host_image: only the container qualification denies network access"
+            for platform in "${platforms[@]}"; do
+              case "$platform" in
+                linux-*) ;;
+                *) fail "require_network_denied_verify cannot be met for $platform: this template has no network-denied environment on macOS runners. Release that platform from a run that does not require it, or qualify it by the owner's own means." ;;
+              esac
+            done
+          fi
+
+          # Distribution artifacts are drafts; their names are intended names only.
+          if [ -n "$LICENSE_SPDX" ]; then
+            allowed_spdx='^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|MPL-2\.0|GPL-2\.0-only|GPL-2\.0-or-later|GPL-3\.0-only|GPL-3\.0-or-later|LGPL-2\.1-only|LGPL-2\.1-or-later|LGPL-3\.0-only|LGPL-3\.0-or-later|AGPL-3\.0-only|AGPL-3\.0-or-later|Unlicense|0BSD|BSL-1\.0|CC0-1\.0|Zlib|PostgreSQL|EPL-2\.0|EUPL-1\.2|Parity-7\.0\.0|PolyForm-Noncommercial-1\.0\.0|PolyForm-Small-Business-1\.0\.0|LicenseRef-[A-Za-z0-9.-]+)$'
+            if ! matches "$LICENSE_SPDX" "$allowed_spdx"; then
+              fail "license_spdx '$LICENSE_SPDX' is not a recognized single SPDX identifier. Pass a canonical single identifier (for example MIT or Apache-2.0) or LicenseRef-<id>, or leave license_spdx empty until terms are chosen (DEC-0009 FQ-012). Compound expressions need Homebrew's Ruby DSL (any_of:, all_of:, with:)."
+            fi
+          fi
+          split_list "$HOMEBREW_NATIVE_FORMULAE"
+          for item in ${items[@]+"${items[@]}"}; do
+            matches "$item" '^[a-z0-9][a-z0-9@.+-]*$' || fail "homebrew_native_formulae: '$item' is not a plain formula name"
+          done
+          if [ -n "$HOMEBREW_FORMULA_NAME" ]; then
+            matches "$HOMEBREW_FORMULA_NAME" '^[a-z][a-z0-9-]{0,63}$' || fail "homebrew_formula_name must match [a-z][a-z0-9-]{0,63}"
+            matches "$HOMEBREW_DESCRIPTION" '^[A-Za-z0-9][A-Za-z0-9 ,()/+-]{0,78}[A-Za-z0-9)]$' || fail "homebrew_description must be 2-80 characters of [A-Za-z0-9 ,()/+-] without a trailing period"
+            matches "$HOMEPAGE_URL" '^https://[A-Za-z0-9._~/-]+$' || fail "homepage_url must be an https URL"
+            matches "$RELEASE_BASE_URL" '^(https://[A-Za-z0-9._~/-]+)?$' || fail "release_base_url must be an https URL"
+            for platform in macos-arm64 macos-x86_64 linux-arm64 linux-x86_64; do
+              case "$seen" in *" $platform "*) ;; *) fail "homebrew_formula_name needs $platform in platforms" ;; esac
+            done
+          fi
+          if [ -n "$OCI_IMAGE_REF" ]; then
+            matches "$OCI_IMAGE_REF" '^[a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+$' || fail "oci_image_ref must be registry/repository without a tag or digest"
+            pinned "$OCI_RUNTIME_BASE" || fail "oci_runtime_base must be pinned as name@sha256:<digest>"
+            pinned "$OCI_VERIFY_BASE" || fail "oci_verify_base must be pinned as name@sha256:<digest>"
+            [ "$oci_matrix" != '[]' ] || fail "oci_image_ref needs at least one Linux platform"
+          fi
+          if [ "$PUSH_OCI_IMAGE" = true ]; then
+            [ -n "$OCI_IMAGE_REF" ] || fail "push_oci_image needs oci_image_ref"
+            matches "$OCI_REGISTRY_USERNAME" '^[A-Za-z0-9][A-Za-z0-9._@-]*$' || fail "push_oci_image needs a plain oci_registry_username"
+          fi
+
+          release_tag="${RELEASE_TAG_INPUT:-v$RELEASE_VERSION}"
+          matches "$release_tag" '^[A-Za-z0-9][A-Za-z0-9._/-]*$' || fail "release_tag holds unexpected characters"
+
+          {
+            echo "matrix=$matrix"
+            echo "oci_matrix=$oci_matrix"
+            echo "platform_list=$platform_list"
+            echo "release_tag=$release_tag"
+            echo "source_commit=$source_commit"
+            echo "source_date_epoch=$(git log -1 --format=%ct)"
+          } >>"$GITHUB_OUTPUT"
+
+          {
+            echo "### Template B plan: $TOOL_NAME $RELEASE_VERSION (python -m $PY_MODULE)"
+            echo "- Commit \`$source_commit\`; release tag \`$release_tag\` (never created by this workflow)."
+            echo "- Family templates pinned at \`$TEMPLATES_SOURCE_COMMIT\`; the vendored copies and this workflow file (\`$workflow_record\`) match \`TEMPLATES.sha256\`."
+            echo "- Platforms: ${platforms[*]}"
+            echo "- Third-party notices are present. Their completeness is the owner's rights inventory and legal/IP review (DEC-0009 FQ-012), not this check."
+            echo "- sign_archive=$SIGN_ARCHIVE, publish_release=$PUBLISH_RELEASE (draft=$RELEASE_DRAFT), push_oci_image=$PUSH_OCI_IMAGE"
+            if [ "$RELEASE_EVENT_ALLOWED" != true ]; then
+              echo "- Event \`$GITHUB_EVENT_NAME\` on \`$GITHUB_REF\` is outside the release-event allowlist (workflow_dispatch, tag push, release; never a pull request): signing and every publication step are skipped whatever the inputs say."
+            fi
+            if [ -n "$CLEAN_HOST_IMAGE" ]; then
+              echo "- Offline evidence: Linux legs run the network-denied container qualification. Host legs are clean-PATH smoke tests and deny no network access."
+            else
+              echo "- Offline evidence: NONE in this run. No clean_host_image is set, so every leg is a clean-PATH host smoke test that denies no network access."
+            fi
+            echo "- This run selects no license, provisions no key and reserves no public name."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 2. Release gate. Runs first for any request to sign, push or publish, and
+  #    only for an allowlisted release event. It reads the release tag from the
+  #    remote and requires it to point at the commit this run builds.
+  # ---------------------------------------------------------------------------
+  release-gate:
+    name: Release gate (event allowlist and tag-commit equality)
+    needs: plan
+    if: >-
+      ${{ (inputs.sign_archive || inputs.publish_release || inputs.push_oci_image)
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 5
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+      SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+    steps:
+      - name: Check the event and compare the remote tag with the built commit
+        env:
+          # The job token with contents: read. It only reads the tag.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template B release gate::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] && [ "$RELEASE_EVENT_ALLOWED" = true ] || fail "pull request runs never sign or publish"
+          [ "$GITHUB_SHA" = "$SOURCE_COMMIT" ] || fail "the event commit $GITHUB_SHA is not the planned commit $SOURCE_COMMIT"
+          case "$GITHUB_REF" in
+            refs/tags/*)
+              [ "$GITHUB_REF" = "refs/tags/$RELEASE_TAG" ] ||
+                fail "this run was started from tag '${GITHUB_REF#refs/tags/}', but the release tag is '$RELEASE_TAG'. Start the run from the release tag or pass release_tag."
+              ;;
+          esac
+
+          # The peeled commit of the remote tag, read from the server and not
+          # from a checkout. An annotated tag is listed twice; its ^{} line is
+          # the commit it finally points at. Empty output means no such tag.
+          remote_tag_commit() {
+            local listing peeled direct
+            listing=$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+              git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$1" "refs/tags/$1^{}") || return 1
+            peeled=$(awk -v ref="refs/tags/$1^{}" '$2 == ref { print $1 }' <<<"$listing")
+            direct=$(awk -v ref="refs/tags/$1" '$2 == ref { print $1 }' <<<"$listing")
+            printf '%s' "${peeled:-$direct}"
+          }
+          remote=$(remote_tag_commit "$RELEASE_TAG") || fail "could not read tag '$RELEASE_TAG' from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if [ -z "$remote" ]; then
+            fail "tag '$RELEASE_TAG' does not exist on the remote. Create and push it at $SOURCE_COMMIT first; nothing is signed or published without a remote tag pointing at the built commit."
+          elif [ "$remote" != "$SOURCE_COMMIT" ]; then
+            fail "remote tag '$RELEASE_TAG' points at commit $remote, but this run builds $SOURCE_COMMIT. Nothing is signed or published for a commit other than the tagged one."
+          fi
+          {
+            echo "### Release gate"
+            echo "- Event \`$GITHUB_EVENT_NAME\` on \`$GITHUB_REF\` is on the release-event allowlist."
+            echo "- Remote tag \`$RELEASE_TAG\` points at the built commit \`$SOURCE_COMMIT\`."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 3. Assemble the relocatable bundle and its archive on a native runner per
+  #    platform. The pinned input archives are inspected and unpacked by the
+  #    runner's python3 without running anything from them; every later Python
+  #    step runs the pinned interpreter. The macOS legs run bash 3.2.
+  # ---------------------------------------------------------------------------
+  bundle:
+    name: Bundle (${{ matrix.platform }})
+    needs: plan
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    # One output per platform. Each leg sets only its own.
+    outputs:
+      archive_sha256_macos_arm64: ${{ steps.record.outputs.archive_sha256_macos_arm64 }}
+      archive_sha256_macos_x86_64: ${{ steps.record.outputs.archive_sha256_macos_x86_64 }}
+      archive_sha256_linux_x86_64: ${{ steps.record.outputs.archive_sha256_linux_x86_64 }}
+      archive_sha256_linux_arm64: ${{ steps.record.outputs.archive_sha256_linux_arm64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      SOURCE_DATE_EPOCH: ${{ needs.plan.outputs.source_date_epoch }}
+    steps:
+      - name: Check out the capability repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the pinned inputs, verify SHA-256, then inspect and unpack them without running anything
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template B inputs::$*"; exit 1; }
+          case "$PLATFORM" in
+            macos-arm64 | macos-x86_64 | linux-x86_64 | linux-arm64) ;;
+            *) fail "unsupported platform in the plan: '$PLATFORM'" ;;
+          esac
+          work="$RUNNER_TEMP"
+          top="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM"
+          stage="$work/stage/$top"
+          mkdir -p "$work/inputs" "$work/tooling" "$work/unpacked" "$work/upload" "$work/components" "$stage/bin" "$stage/runtime"
+          [ -f "$BUNDLE_LOCK_PATH" ] && [ ! -L "$BUNDLE_LOCK_PATH" ] || fail "bundle_lock_path is not a regular file: $BUNDLE_LOCK_PATH"
+
+          # The runner's own python3 reads the archives. It runs nothing from
+          # them, imports the standard library only (-I -S) and writes no
+          # bytecode (-B).
+          host_py=''
+          for candidate in /usr/bin/python3 python3; do
+            if command -v "$candidate" >/dev/null 2>&1 &&
+              "$candidate" -I -S -B -c 'import sys, tarfile; sys.exit(0 if sys.version_info >= (3, 8) else 1)' </dev/null; then
+              host_py=$candidate
+              break
+            fi
+          done
+          [ -n "$host_py" ] || fail "this runner has no python3 of 3.8 or later. It is needed once, to inspect the pinned input archives before anything from them runs."
+
+          cat >"$work/tooling/unpack_input.py" <<'PYINPUT'
+          """Inspect one pinned input archive and unpack it into a new private directory.
+
+          Nothing from the archive is executed. Only typed tar headers are read. Only
+          regular files and directories are written. A hard or symbolic link is
+          resolved inside the archive's own member table and written as a copy of the
+          file or tree it points at. Anything that could leave the directory, and any
+          name that is ambiguous, stops the build.
+          """
+          import os
+          import shutil
+          import stat
+          import sys
+          import tarfile
+
+          MAX_HOPS = 64
+          MAX_DEPTH = 32
+          TOP_LEVEL = {"python": ("python",), "native": ("bin", "lib")}
+          # The interpreter's own terminfo database is not unpacked. Its entries
+          # can differ only by case (N/ and n/), which the release archive
+          # verifier refuses and a case-insensitive file system cannot hold.
+          NOT_UNPACKED = ("python", "share", "terminfo")
+
+
+          def fail(message):
+              print("::error title=Template B inputs::" + message)
+              sys.exit(1)
+
+
+          def has_control(text):
+              return any(ord(char) < 32 or ord(char) == 127 for char in text)
+
+
+          def parts_of(name, label):
+              if not name or name.startswith("/") or "\\" in name or has_control(name):
+                  fail("%s: member name %r is empty, absolute or holds a backslash or control character" % (label, name))
+              parts = []
+              for part in name.split("/"):
+                  if part in ("", "."):
+                      continue
+                  if part == "..":
+                      fail("%s: member name %r holds a '..' component" % (label, name))
+                  parts.append(part)
+              return tuple(parts)
+
+
+          def shown(parts):
+              return "/".join(parts)
+
+
+          class Entry(object):
+              __slots__ = ("kind", "member", "link")
+
+              def __init__(self, kind, member, link):
+                  self.kind = kind
+                  self.member = member
+                  self.link = link
+
+
+          def unpack(kind, archive, dest, label):
+              allowed = TOP_LEVEL[kind]
+              table = {}
+              folded = {}
+              skipped = 0
+              try:
+                  tar = tarfile.open(archive, mode="r:gz")
+              except (tarfile.TarError, OSError, EOFError) as error:
+                  fail("%s: not a readable tar.gz archive: %s" % (label, error))
+              with tar:
+                  try:
+                      members = tar.getmembers()
+                  except (tarfile.TarError, OSError, EOFError) as error:
+                      fail("%s: the archive is damaged: %s" % (label, error))
+
+                  # 1. Every member, by type and by name.
+                  seen_root = False
+                  for member in members:
+                      path = parts_of(member.name, label)
+                      if not path:
+                          if member.isdir():
+                              if seen_root:
+                                  fail("%s: root directory '.' is listed more than once" % label)
+                              seen_root = True
+                              continue
+                          fail("%s: a member that is not a directory has no name" % label)
+                      if path[0] not in allowed:
+                          fail("%s: member %s is outside %s; the archive may hold nothing else" % (
+                              label, shown(path), " and ".join(name + "/" for name in allowed)))
+                      if member.isdir():
+                          entry = Entry("dir", member, None)
+                      elif member.isreg():
+                          entry = Entry("file", member, None)
+                      elif member.issym():
+                          entry = Entry("sym", member, member.linkname)
+                      elif member.islnk():
+                          entry = Entry("hard", member, member.linkname)
+                      else:
+                          fail("%s: member %s is a device, FIFO or other special file" % (label, shown(path)))
+                      if entry.link is not None and (not entry.link or "\\" in entry.link or has_control(entry.link)):
+                          fail("%s: link %s has an empty target or one with a backslash or control character" % (label, shown(path)))
+                      # Check exact duplicates across ALL members (including directories and
+                      # terminfo entries) before skipping any path from final extraction.
+                      if path in table:
+                          fail("%s: member %s is listed more than once" % (label, shown(path)))
+                      is_skipped_terminfo = (path[:len(NOT_UNPACKED)] == NOT_UNPACKED and kind == "python")
+                      if not is_skipped_terminfo:
+                          for length in range(1, len(path) + 1):
+                              prefix = path[:length]
+                              key = tuple(part.casefold() for part in prefix)
+                              other = folded.setdefault(key, prefix)
+                              if other != prefix:
+                                  fail("%s: %s and %s differ only by case" % (label, shown(other), shown(prefix)))
+                      table[path] = entry
+
+                  # 2. Directories and their children; nothing may lie under a
+                  #    file or a link.
+                  directories = set()
+                  children = {}
+                  for path, entry in table.items():
+                      if entry.kind == "dir":
+                          directories.add(path)
+                      for length in range(len(path)):
+                          parent = path[:length]
+                          children.setdefault(parent, set()).add(path[length])
+                          if parent:
+                              above = table.get(parent)
+                              if above is not None and above.kind != "dir":
+                                  fail("%s: member %s lies under %s, which is not a directory" % (label, shown(path), shown(parent)))
+                              directories.add(parent)
+
+                  # 3. Where a path really leads, following links inside the
+                  #    member table only. None means the target is absent.
+                  def real(parts):
+                      current = []
+                      queue = list(parts)
+                      hops = 0
+                      while queue:
+                          part = queue.pop(0)
+                          if part in ("", "."):
+                              continue
+                          if part == "..":
+                              if not current:
+                                  fail("%s: a link reached from %s points outside the archive" % (label, shown(parts)))
+                              current.pop()
+                              continue
+                          current.append(part)
+                          if len(current) == 1 and part not in allowed:
+                              fail("%s: a link reached from %s points outside %s" % (
+                                  label, shown(parts), " and ".join(name + "/" for name in allowed)))
+                          here = tuple(current)
+                          entry = table.get(here)
+                          if entry is None:
+                              if here in directories:
+                                  continue
+                              return None
+                          if entry.kind in ("sym", "hard"):
+                              hops += 1
+                              if hops > MAX_HOPS:
+                                  fail("%s: the links reached from %s form a loop" % (label, shown(parts)))
+                              if entry.link.startswith("/"):
+                                  fail("%s: link %s has the absolute target %s" % (label, shown(here), entry.link))
+                              if entry.kind == "sym":
+                                  current.pop()
+                              else:
+                                  current = []
+                              queue = entry.link.split("/") + queue
+                          elif entry.kind == "file" and any(part not in ("", ".") for part in queue):
+                              return None
+                      return tuple(current)
+
+                  # 4. The files to write: every regular member, and for every
+                  #    link a copy of the file or tree it points at.
+                  plan = {}
+                  dropped = []
+                  resolved = [0]
+
+                  def add(out, member):
+                      if out in plan:
+                          fail("%s: two members produce the same file %s" % (label, shown(out)))
+                      plan[out] = member
+
+                  def emit(out, source, depth):
+                      if depth > MAX_DEPTH:
+                          fail("%s: the links under %s nest too deeply" % (label, shown(out)))
+                      target = real(source)
+                      if target is None:
+                          dropped.append(shown(out))
+                          return
+                      if not target:
+                          fail("%s: link %s points at the archive root" % (label, shown(out)))
+                      entry = table.get(target)
+                      if entry is not None and entry.kind == "file":
+                          add(out, entry.member)
+                      elif target in directories:
+                          if out[:len(target)] == target:
+                              fail("%s: link %s points at a directory that contains it" % (label, shown(out)))
+                          for name in sorted(children.get(target, ())):
+                              emit(out + (name,), target + (name,), depth + 1)
+                      else:
+                          dropped.append(shown(out))
+
+                  for path in sorted(table):
+                      entry = table[path]
+                      is_skipped_terminfo = (path[:len(NOT_UNPACKED)] == NOT_UNPACKED and kind == "python")
+                      if entry.kind in ("sym", "hard"):
+                          # Validate every link target (even under NOT_UNPACKED) before skipping emission.
+                          _checked_target = real(path)
+                          if is_skipped_terminfo:
+                              skipped += 1
+                              continue
+                          resolved[0] += 1
+                          emit(path, path, 0)
+                      elif entry.kind == "file":
+                          if is_skipped_terminfo:
+                              skipped += 1
+                              continue
+                          add(path, entry.member)
+                      elif is_skipped_terminfo:
+                          skipped += 1
+
+                  # Exclude NOT_UNPACKED directories from final creation too.
+                  directories = {p for p in directories if not (p[:len(NOT_UNPACKED)] == NOT_UNPACKED and kind == "python")}
+
+                  # 5. The copies must not collide with anything, exactly or by case.
+                  folded = {}
+                  for out in sorted(plan):
+                      for length in range(1, len(out) + 1):
+                          prefix = out[:length]
+                          if length < len(out) and prefix in plan:
+                              fail("%s: %s would be both a file and a directory" % (label, shown(prefix)))
+                          key = tuple(part.casefold() for part in prefix)
+                          other = folded.setdefault(key, prefix)
+                          if other != prefix:
+                              fail("%s: %s and %s differ only by case" % (label, shown(other), shown(prefix)))
+
+                  # 6. Write into a directory that did not exist before. Each file
+                  #    is created exclusively and never through a link.
+                  try:
+                      os.mkdir(dest)
+                  except OSError as error:
+                      fail("%s: cannot create the private directory %s: %s" % (label, dest, error))
+                  for path in sorted(directories):
+                      if path not in plan and not any(path[:length] in plan for length in range(1, len(path))):
+                          os.makedirs(os.path.join(dest, *path), exist_ok=True)
+                  flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+                  for out in sorted(plan):
+                      member = plan[out]
+                      target = os.path.join(dest, *out)
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      source = tar.extractfile(member)
+                      if source is None:
+                          fail("%s: member %s has no data" % (label, shown(out)))
+                      descriptor = os.open(target, flags, 0o600)
+                      with os.fdopen(descriptor, "wb") as handle:
+                          shutil.copyfileobj(source, handle, 1 << 20)
+                      os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
+              for name in dropped:
+                  print("dropped a link whose target is absent or was not unpacked: " + name)
+              if skipped:
+                  print("%s: %d members under %s were checked but not unpacked" % (label, skipped, shown(NOT_UNPACKED)))
+              print("%s: wrote %d regular files; %d links became copies; %d links were dropped" % (
+                  label, len(plan), resolved[0] - len(dropped), len(dropped)))
+
+
+          def merge(source, dest, label):
+              """Copy one unpacked native input into runtime/native, refusing any collision."""
+              os.makedirs(dest, exist_ok=True)
+              existing = {}
+              for directory, dirnames, filenames in os.walk(dest, followlinks=False):
+                  base = os.path.relpath(directory, dest)
+                  for name in dirnames:
+                      path = os.path.normpath(os.path.join(base, name))
+                      existing[path.casefold()] = (path, "dir")
+                  for name in filenames:
+                      path = os.path.normpath(os.path.join(base, name))
+                      existing[path.casefold()] = (path, "file")
+              count = 0
+              for directory, dirnames, filenames in os.walk(source, followlinks=False):
+                  dirnames.sort()
+                  base = os.path.relpath(directory, source)
+                  for name in dirnames:
+                      path = os.path.normpath(os.path.join(base, name))
+                      if not stat.S_ISDIR(os.lstat(os.path.join(directory, name)).st_mode):
+                          fail("%s: %s is not a directory" % (label, path))
+                      other = existing.get(path.casefold())
+                      if other is not None and other != (path, "dir"):
+                          fail("%s: %s collides with %s, which another input already provides" % (label, path, other[0]))
+                      existing[path.casefold()] = (path, "dir")
+                      os.makedirs(os.path.join(dest, path), exist_ok=True)
+                  for name in sorted(filenames):
+                      path = os.path.normpath(os.path.join(base, name))
+                      origin = os.path.join(directory, name)
+                      mode = os.lstat(origin).st_mode
+                      if not stat.S_ISREG(mode):
+                          fail("%s: %s is not a regular file" % (label, path))
+                      other = existing.get(path.casefold())
+                      target = os.path.join(dest, path)
+                      if other is not None or os.path.lexists(target):
+                          fail("%s: %s collides with %s, which another input already provides. Two native inputs may not provide the same path." % (
+                              label, path, other[0] if other else path))
+                      flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+                      with open(origin, "rb") as reader:
+                          with os.fdopen(os.open(target, flags, 0o600), "wb") as writer:
+                              shutil.copyfileobj(reader, writer, 1 << 20)
+                      os.chmod(target, 0o755 if mode & 0o111 else 0o644)
+                      existing[path.casefold()] = (path, "file")
+                      count += 1
+              print("%s: merged %d files into runtime/native with no collision" % (label, count))
+
+
+          if __name__ == "__main__":
+              if len(sys.argv) == 6 and sys.argv[1] == "unpack" and sys.argv[2] in TOP_LEVEL:
+                  unpack(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+              elif len(sys.argv) == 5 and sys.argv[1] == "merge":
+                  merge(sys.argv[2], sys.argv[3], sys.argv[4])
+              else:
+                  fail("usage: unpack <python|native> <archive> <new-directory> <label> | merge <source> <destination> <label>")
+          PYINPUT
+
+          sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum <"$1"; else shasum -a 256 <"$1"; fi | cut -c1-64; }
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --retry 3 --retry-delay 5 --output "$work/inputs/$3" "$2" </dev/null
+            [ "$(sha256_of "$work/inputs/$3")" = "$1" ] || fail "SHA-256 mismatch for $2"
+          }
+
+          hex='^[0-9a-f]{64}$'
+          https='^https://[A-Za-z0-9._~/%+-]+$'
+          interpreters=0
+          natives=0
+          while read -r kind sha url; do
+            [[ "$sha" =~ $hex ]] && [[ "$url" =~ $https ]] || fail "malformed bundle lock entry for $PLATFORM"
+            case "$kind" in
+              python)
+                interpreters=$((interpreters + 1))
+                [ "$interpreters" -eq 1 ] || fail "bundle_lock_path names more than one python archive for $PLATFORM"
+                fetch "$sha" "$url" python.tar.gz
+                "$host_py" -I -S -B "$work/tooling/unpack_input.py" unpack python "$work/inputs/python.tar.gz" "$work/unpacked/python" "$url" </dev/null
+                ;;
+              native)
+                natives=$((natives + 1))
+                fetch "$sha" "$url" "native-$natives.tar.gz"
+                "$host_py" -I -S -B "$work/tooling/unpack_input.py" unpack native "$work/inputs/native-$natives.tar.gz" "$work/unpacked/native-$natives" "$url" </dev/null
+                ;;
+              *) fail "bundle_lock_path holds an unknown kind for $PLATFORM: '$kind'" ;;
+            esac
+          done < <(awk -v platform="$PLATFORM" '!/^[[:space:]]*(#|$)/ && $2 == platform { print $1, $3, $4 }' "$BUNDLE_LOCK_PATH")
+          [ "$interpreters" -eq 1 ] || fail "expected exactly one python archive for $PLATFORM"
+
+          # Only now do the inspected, link-free trees enter the bundle. Each
+          # native input is merged from its own directory; a path that is
+          # already present stops the build.
+          [ -d "$work/unpacked/python/python" ] && [ ! -L "$work/unpacked/python/python" ] || fail "the interpreter archive holds no python/ directory"
+          mv "$work/unpacked/python/python" "$stage/runtime/python"
+          n=1
+          while [ "$n" -le "$natives" ]; do
+            "$host_py" -I -S -B "$work/tooling/unpack_input.py" merge "$work/unpacked/native-$n" "$stage/runtime/native" "native input $n" </dev/null
+            n=$((n + 1))
+          done
+
+          py="$stage/runtime/python/bin/python3"
+          [ -f "$py" ] && [ ! -L "$py" ] && [ -x "$py" ] || fail "the interpreter archive holds no executable python/bin/python3"
+          {
+            echo "WORK=$work"
+            echo "STAGE_ROOT=$work/stage"
+            echo "TOP=$top"
+            echo "STAGE=$stage"
+            echo "PY=$py"
+          } >>"$GITHUB_ENV"
+
+      - name: Check the interpreter, requires-python and both lockfiles
+        run: |
+          set -euo pipefail
+          "$PY" -I -B - <<'PYCHECK'
+          import os
+          import pathlib
+          import re
+          import sys
+          import tomllib
+
+          from pip._vendor.packaging.specifiers import SpecifierSet
+          from pip._vendor.packaging.version import Version
+
+
+          def fail(message):
+              print(f"::error title=Template B Python checks::{message}")
+              sys.exit(1)
+
+
+          env = os.environ
+          if sys.implementation.name != "cpython":
+              fail("the bundled interpreter is not CPython")
+
+          # 1. Published requires-python equals what the owner qualified.
+          project = tomllib.loads(pathlib.Path(env["PYPROJECT_PATH"]).read_text(encoding="utf-8")).get("project", {})
+          declared = project.get("requires-python")
+          if not declared:
+              fail("pyproject.toml declares no project.requires-python")
+          spec = SpecifierSet(declared)
+          qualified = env["QUALIFIED_REQUIRES_PYTHON"]
+          if spec != SpecifierSet(qualified):
+              fail(f"requires-python '{declared}' differs from the owner-qualified range '{qualified}'")
+
+          # 2. No single-version pin in public metadata without an owner exception.
+          pins = [str(s) for s in spec if s.operator in ("==", "===") and not s.version.endswith(".*")]
+          if pins and env["ALLOW_SINGLE_PATCH_REQUIRES_PYTHON"] != "true":
+              fail(
+                  f"requires-python pins a single interpreter version ({', '.join(pins)}). Publish the qualified "
+                  "range and keep the exact interpreter in the bundle lock, or pass allow_single_patch_requires_python."
+              )
+
+          # 3. The range stays inside the family engineering target unless excepted.
+          minors = sorted({m for m in range(0, 40) for p in range(0, 60) if spec.contains(Version(f"3.{m}.{p}"))})
+          if not minors:
+              fail(f"requires-python '{declared}' admits no CPython 3 release")
+          outside = [f"3.{m}" for m in minors if m not in (12, 13, 14)]
+          if outside and env["ALLOW_OUTSIDE_FAMILY_PYTHON_RANGE"] != "true":
+              named = ", ".join(outside[:3]) + (" and later" if len(outside) > 3 else "")
+              fail(
+                  f"requires-python '{declared}' admits {named}, outside the family target >=3.12,<3.15. "
+                  "Record an FQ-009 owner exception and pass allow_outside_family_python_range."
+              )
+
+          # 4. The exact interpreter in the bundle is one the range admits.
+          bundled = ".".join(str(part) for part in sys.version_info[:3])
+          if not spec.contains(Version(bundled)):
+              fail(f"the bundled interpreter {bundled} is outside requires-python '{declared}'")
+
+          # 5. Both locks hold only exact, hash-pinned requirements.
+          requirement = re.compile(
+              r"^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9._,-]+\])?==[0-9A-Za-z][^\s;*]*"
+              r"(\s*;.*?)?(\s+--hash=sha256:[0-9a-f]{64})+$"
+          )
+          options = re.compile(r"^(--index-url https://[A-Za-z0-9._~/:-]+|--require-hashes|--only-binary[ =]:all:)$")
+          for label, key in (("lockfile_path", "LOCKFILE_PATH"), ("build_lockfile_path", "BUILD_LOCKFILE_PATH")):
+              text = pathlib.Path(env[key]).read_text(encoding="utf-8").replace("\\\n", " ")
+              count = 0
+              for number, raw in enumerate(text.splitlines(), 1):
+                  line = " ".join(raw.split())
+                  if not line or line.startswith("#"):
+                      continue
+                  if line.startswith("-"):
+                      if not options.match(line):
+                          fail(f"{label}: option not allowed in a release lock: {line}")
+                      continue
+                  if not requirement.match(line):
+                      fail(
+                          f"{label}: entry {number} is not 'name==version --hash=sha256:...' "
+                          f"(no ranges, URLs, editables or missing hashes): {line[:80]}"
+                      )
+                  count += 1
+              if key == "BUILD_LOCKFILE_PATH" and count == 0:
+                  fail("build_lockfile_path pins no build backend")
+              print(f"{label}: {count} exact, hash-pinned requirements")
+
+          print(f"interpreter {bundled} satisfies requires-python '{declared}'")
+          PYCHECK
+
+      - name: Build the project wheel and install the locked wheels offline
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template B wheels::$*"; exit 1; }
+          pip=(--isolated --disable-pip-version-check --no-input --no-cache-dir)
+          index=()
+          if [ -n "$PACKAGE_INDEX_URL" ]; then index=(--index-url "$PACKAGE_INDEX_URL"); fi
+          site="$STAGE/runtime/site-packages"
+          mkdir -p "$WORK/wheelhouse" "$WORK/dist" "$site"
+
+          # Build backend from its own hash-pinned lock, in a throwaway
+          # environment outside the bundle. The build itself runs offline.
+          "$PY" -I -B -m venv "$WORK/build-venv"
+          vpy="$WORK/build-venv/bin/python"
+          "$vpy" -I -B -m pip install "${pip[@]}" ${index[@]+"${index[@]}"} --require-hashes --only-binary=:all: -r "./$BUILD_LOCKFILE_PATH"
+          "$vpy" -I -B -m pip wheel "${pip[@]}" --no-index --no-deps --no-build-isolation --wheel-dir "$WORK/dist" "./$PROJECT_DIR"
+          wheels=("$WORK"/dist/*.whl)
+          if [ "${#wheels[@]}" -ne 1 ] || [ ! -f "${wheels[0]}" ]; then fail "expected exactly one project wheel in $WORK/dist"; fi
+
+          # Locked runtime wheels: fetch with hash checking, then install from
+          # the local wheelhouse with the index disabled. Wheels only; nothing
+          # is compiled, and no bytecode is written.
+          if grep -q -E '^[A-Za-z0-9]' "./$LOCKFILE_PATH"; then
+            "$PY" -I -B -m pip download "${pip[@]}" ${index[@]+"${index[@]}"} --require-hashes --only-binary=:all: \
+              --dest "$WORK/wheelhouse" -r "./$LOCKFILE_PATH"
+            "$PY" -I -B -m pip install "${pip[@]}" --no-index --find-links "$WORK/wheelhouse" --require-hashes \
+              --only-binary=:all: --no-deps --no-compile --target "$site" -r "./$LOCKFILE_PATH"
+          fi
+          "$PY" -I -B -m pip install "${pip[@]}" --no-index --no-deps --no-compile --target "$site" "${wheels[0]}"
+
+      - name: Make the bundle relocatable and link-free, and drop build-only tooling
+        run: |
+          set -euo pipefail
+          "$PY" -I -B - <<'PYSHAPE'
+          import os
+          import pathlib
+          import shutil
+          import subprocess
+          import sys
+          import sysconfig
+
+          stage = pathlib.Path(os.environ["STAGE"]).resolve()
+          runtime = stage / "runtime"
+          purelib = pathlib.Path(sysconfig.get_paths()["purelib"]).resolve()
+          scripts = pathlib.Path(sysconfig.get_paths()["scripts"]).resolve()
+
+
+          def assert_no_symlinks(root_dir):
+              for root, dirs, files in os.walk(root_dir, followlinks=False):
+                  for name in (*dirs, *files):
+                      path = pathlib.Path(root) / name
+                      if path.is_symlink():
+                          text = os.readlink(path)
+                          raise SystemExit(f"::error::unexpected symlink inside runtime/ during assembly: {path.relative_to(stage)} -> {text}")
+
+
+          def remove(path):
+              if path.is_symlink():
+                  text = os.readlink(path)
+                  raise SystemExit(f"::error::unexpected symlink inside runtime/ during assembly: {path.relative_to(stage)} -> {text}")
+              if path.is_file():
+                  path.unlink()
+              elif path.is_dir():
+                  shutil.rmtree(path)
+
+
+          # Scan runtime/ for symlinks BEFORE pruning scripts/bin/metadata so a
+          # symlink cannot disappear before the check runs.
+          assert_no_symlinks(runtime)
+
+          # The interpreter is started isolated (-I), which ignores PYTHONPATH. A
+          # relative .pth entry inside the bundled runtime makes runtime/site-packages
+          # importable from wherever the bundle is unpacked.
+          relative = os.path.relpath(runtime / "site-packages", purelib)
+          (purelib / "plectarium-bundle.pth").write_text(relative + "\n", encoding="utf-8")
+
+          # The lock must be complete for this platform: every requirement of every
+          # bundled distribution is present in a version that satisfies it.
+          check = subprocess.run(
+              [sys.executable, "-I", "-B", "-m", "pip", "--isolated", "--disable-pip-version-check", "check"],
+              check=False,
+          )
+          if check.returncode != 0:
+              raise SystemExit(
+                  "::error title=Template B bundle::the bundled packages do not satisfy each other on this "
+                  "platform (see above); lockfile_path is incomplete or inconsistent"
+              )
+
+          # pip notes where a wheel installed from a file came from. That is a path
+          # on the build machine, so the note and its RECORD line leave the bundle.
+          for note in (runtime / "site-packages").glob("*.dist-info/direct_url.json"):
+              note.unlink()
+              record = note.with_name("RECORD")
+              if record.is_file():
+                  prefix = f"{note.parent.name}/direct_url.json,"
+                  kept = [line for line in record.read_text(encoding="utf-8").splitlines(keepends=True) if not line.startswith(prefix)]
+                  record.write_text("".join(kept), encoding="utf-8")
+
+          # Build-only tooling and files that embed build-machine paths leave the bundle.
+          for victim in (
+              *purelib.glob("pip"),
+              *purelib.glob("pip-*.dist-info"),
+              runtime / "site-packages" / "bin",
+              runtime / "python" / "share" / "man",
+              runtime / "python" / "lib" / "pkgconfig",
+          ):
+              remove(victim)
+          if scripts.is_dir():
+              for script in scripts.iterdir():
+                  name = script.name.lower()
+                  if name.startswith(("pip", "idle", "pydoc", "2to3")) or name.endswith("-config"):
+                      remove(script)
+
+          # Re-scan runtime/ after shaping to guarantee zero symlinks remain.
+          assert_no_symlinks(runtime)
+          for root, dirs, files in os.walk(runtime, followlinks=False):
+              for name in list(dirs):
+                  if name == "__pycache__":
+                      shutil.rmtree(pathlib.Path(root) / name)
+                      dirs.remove(name)
+              for name in files:
+                  path = pathlib.Path(root) / name
+                  if path.stat().st_nlink > 1:
+                      copy = path.with_name(path.name + ".plectarium-copy")
+                      shutil.copy2(path, copy)
+                      os.replace(copy, path)
+          PYSHAPE
+
+      - name: Add notices, license, manifest, skill and the launcher without following any link
+        run: |
+          set -euo pipefail
+          # No pathname expansion anywhere in this step.
+          set -f
+          umask 022
+          export LC_ALL=C
+          fail() { echo "::error title=Template B assembly::$*"; exit 1; }
+
+          # A repository-relative path of plain components, none of which is a
+          # symbolic link, so a copy can read nothing outside the checkout.
+          confined() {
+            local label=$1 path=$2 walk='' part
+            local -a parts=()
+            case "$path" in
+              '' | /* | -* | *..* | *\\* | *[[:cntrl:]]*) fail "$label must be a repository-relative path without '..': '$path'" ;;
+            esac
+            IFS=/ read -r -a parts <<<"$path"
+            for part in ${parts[@]+"${parts[@]}"}; do
+              case "$part" in '' | .) continue ;; esac
+              walk="${walk:+$walk/}$part"
+              [ ! -L "$walk" ] || fail "$label passes through a symbolic link ($walk). Release inputs are read from the checkout only."
+            done
+          }
+          # Copy one regular file. A link is refused, never followed.
+          copy_file() {
+            confined "$1" "$2"
+            [ -f "$2" ] && [ ! -L "$2" ] || fail "$1 is not a regular file: $2"
+            install -m "$4" -- "$2" "$3"
+          }
+          # Copy a tree of regular files without following any link. Each name
+          # is checked before it is used: no control character, no backslash,
+          # and no component that is empty, '.', '..', starts with '-' or
+          # starts or ends with a space. Anything but a regular file or a
+          # directory stops the release.
+          copy_tree() {
+            local label=$1 src=$2 dest=$3 entry rel part
+            local -a parts=()
+            confined "$label" "$src"
+            [ -d "$src" ] && [ ! -L "$src" ] || fail "$label is not a directory: $src"
+            mkdir -p "$dest"
+            while IFS= read -r -d '' entry; do
+              rel=${entry#./}
+              case "$rel" in
+                *[[:cntrl:]]* | *\\*) fail "$label holds a name with a control character or a backslash" ;;
+              esac
+              IFS=/ read -r -a parts <<<"$rel"
+              for part in ${parts[@]+"${parts[@]}"}; do
+                case "$part" in
+                  '' | . | .. | -* | ' '* | *' ') fail "$label holds an unsafe name: '$rel'" ;;
+                esac
+              done
+              if [ -L "$src/$rel" ]; then
+                fail "$label holds a symbolic link, which is never followed: $rel"
+              elif [ -d "$src/$rel" ]; then
+                mkdir -p "$dest/$rel"
+              elif [ -f "$src/$rel" ]; then
+                mkdir -p "$(dirname -- "$dest/$rel")"
+                install -m 0644 -- "$src/$rel" "$dest/$rel"
+              else
+                fail "$label holds a special file: $rel"
+              fi
+            done < <(cd -- "$src" && find . -mindepth 1 -print0 | sort -z)
+          }
+
+          # Third-party rights gate (DEC-0009 FQ-012), enforced again where the
+          # notices enter the bundle. Fails closed.
+          copy_tree third_party_notices_dir "$THIRD_PARTY_NOTICES_DIR" "$STAGE/THIRD_PARTY_NOTICES"
+          [ -n "$(find "$STAGE/THIRD_PARTY_NOTICES" -type f -size +0c -print | sed -e 1q)" ] ||
+            fail "third_party_notices_dir holds no non-empty file; no bundle is assembled without notices (DEC-0009 FQ-012)."
+          copy_file manifest_path "$MANIFEST_PATH" "$STAGE/manifest.json" 0644
+          copy_file license_path "$LICENSE_PATH" "$STAGE/LICENSE" 0644
+          if [ -n "$SKILL_PATH" ]; then copy_file skill_path "$SKILL_PATH" "$STAGE/SKILL.md" 0644; fi
+
+          sed -e "s|@TOOL@|$TOOL_NAME|g" -e "s|@MODULE@|$PY_MODULE|g" >"$STAGE/bin/$TOOL_NAME" <<'LAUNCHER'
+          #!/bin/sh
+          # @TOOL@ launcher, generated by release Template B.
+          #
+          # Relocatable: it finds the bundle from its own location, following
+          # symbolic links to itself, and starts only the bundled interpreter. It
+          # never looks for python on PATH and uses no host Python, pyenv, virtual
+          # environment, user site or system tool. The caller's arguments reach
+          # the interpreter unchanged, as one argument vector.
+          set -eu
+          self=$0
+          case $self in
+            */*) ;;
+            *) self=./$self ;;
+          esac
+          hops=0
+          while [ -L "$self" ]; do
+            hops=$((hops + 1))
+            if [ "$hops" -gt 32 ]; then
+              echo "@TOOL@: too many symbolic links while resolving $0" >&2
+              exit 127
+            fi
+            link=$(readlink "$self")
+            case $link in
+              /*) self=$link ;;
+              *) self=${self%/*}/$link ;;
+            esac
+          done
+          BASE_DIR=$(CDPATH='' cd -P -- "${self%/*}/.." && pwd -P)
+
+          # -I already makes this interpreter ignore PYTHON* variables, the user
+          # site and the current directory. The settings below also cover any
+          # Python child process, and -B keeps the install tree unchanged.
+          unset PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE
+          PYTHONNOUSERSITE=1
+          PYTHONDONTWRITEBYTECODE=1
+          export PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE
+          if [ -d "$BASE_DIR/runtime/native/bin" ]; then
+            PATH=$BASE_DIR/runtime/native/bin${PATH:+:$PATH}
+            export PATH
+          fi
+          exec "$BASE_DIR/runtime/python/bin/python3" -I -s -B -m @MODULE@ "$@"
+          LAUNCHER
+
+          # Owner-writable only; everything readable; executables stay executable.
+          chmod -R u+rwX,go+rX,go-w "$STAGE"
+          find "$STAGE" -maxdepth 1 -type f -exec chmod 0644 {} +
+          find "$STAGE/THIRD_PARTY_NOTICES" -type f -exec chmod 0644 {} +
+          chmod 0755 "$STAGE/bin/$TOOL_NAME"
+
+      - name: Audit that bundled native tools load only bundled and OS libraries (fails closed)
+        run: |
+          set -euo pipefail
+          "$PY" -I -B - <<'PYAUDIT'
+          """Native linkage audit of runtime/native in the staged bundle.
+
+          A native file may load only libraries inside the bundle or libraries of the
+          operating system itself. Anything else would need host setup. The audit
+          never passes a file it could not read: a failing inspection tool, output it
+          cannot interpret, or a damaged header stops the build. It reads load
+          commands on the build runner; the verification legs are what start the
+          tools.
+          """
+          import os
+          import pathlib
+          import re
+          import struct
+          import subprocess
+          import sys
+
+          stage = pathlib.Path(os.environ["STAGE"]).resolve()
+          native = stage / "runtime" / "native"
+          platform = os.environ["PLATFORM"]
+          problems = []
+
+          MACHO_MAGIC = (
+              b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe",
+              b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf",
+          )
+          MACHO_ARCH = {"macos-arm64": ("arm64", "arm64e"), "macos-x86_64": ("x86_64",)}
+          ELF_MACHINE = {"linux-x86_64": 62, "linux-arm64": 183}
+          ELF_LOADER = {"linux-x86_64": "/lib64/ld-linux-x86-64.so.2", "linux-arm64": "/lib/ld-linux-aarch64.so.1"}
+          GLIBC = re.compile(
+              r"^(?:(?:libc|libm|libdl|libpthread|librt|libutil|libresolv)\.so\.[0-9]+"
+              r"|ld-linux-(?:x86-64|aarch64)\.so\.[0-9]+)$"
+          )
+
+
+          def stop(message):
+              print("::error title=Template B native audit::" + message)
+              sys.exit(1)
+
+
+          def shown(path):
+              return str(pathlib.Path(path).relative_to(stage))
+
+
+          def bundled(path):
+              """True when the path is a regular file that really lies inside the bundle."""
+              resolved = pathlib.Path(os.path.realpath(str(path)))
+              return resolved.is_file() and stage in resolved.parents
+
+
+          def run(*command):
+              """Output of an inspection tool. Any failure stops the audit."""
+              try:
+                  done = subprocess.run(command, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+              except OSError as error:
+                  stop(f"cannot run {command[0]}: {error}. The audit never passes a file it could not read.")
+              if done.returncode != 0 or done.stderr.strip():
+                  stop(f"'{' '.join(command)}' failed (exit {done.returncode}): {done.stderr.strip() or 'no message'}")
+              return done.stdout
+
+
+          def kind_of(path):
+              with open(path, "rb") as handle:
+                  magic = handle.read(4)
+              if magic == b"\x7fELF":
+                  return "elf"
+              if magic in MACHO_MAGIC:
+                  return "macho"
+              return None
+
+
+          # ----- macOS: otool and lipo, every call checked ---------------------------
+          def macho(path):
+              archs = run("lipo", "-archs", str(path)).split()
+              arch = next((name for name in MACHO_ARCH[platform] if name in archs), None)
+              if arch is None:
+                  problems.append(f"{shown(path)} holds no {MACHO_ARCH[platform][0]} code (found: {' '.join(archs) or 'none'})")
+                  return None
+              header = run("otool", "-arch", arch, "-hv", str(path)).splitlines()
+              fields = header[-1].split() if header else []
+              if len(header) < 4 or len(fields) < 5 or not fields[0].startswith("MH_"):
+                  stop(f"cannot interpret 'otool -hv' for {shown(path)}")
+              listing = run("otool", "-arch", arch, "-L", str(path)).splitlines()
+              if not listing or not listing[0].rstrip().endswith(":"):
+                  stop(f"cannot interpret 'otool -L' for {shown(path)}")
+              loads = [line.strip().rsplit(" (compatibility", 1)[0] for line in listing[1:] if line.startswith("\t")]
+              identity = run("otool", "-arch", arch, "-D", str(path)).splitlines()
+              if not identity or not identity[0].rstrip().endswith(":"):
+                  stop(f"cannot interpret 'otool -D' for {shown(path)}")
+              own = [line.strip() for line in identity[1:] if line.strip()]
+              rpaths = []
+              commands = run("otool", "-arch", arch, "-l", str(path)).splitlines()
+              if not any(line.strip().startswith("cmd ") for line in commands):
+                  stop(f"cannot interpret 'otool -l' for {shown(path)}")
+              for index, line in enumerate(commands):
+                  if line.split() == ["cmd", "LC_RPATH"]:
+                      for follow in commands[index + 1:index + 4]:
+                          if follow.strip().startswith("path "):
+                              rpaths.append(follow.strip()[5:].rsplit(" (offset", 1)[0])
+                              break
+                      else:
+                          stop(f"cannot read an LC_RPATH of {shown(path)}")
+              return {
+                  "path": path,
+                  "executable": fields[4] == "EXECUTE",
+                  "loads": [name for name in loads if name not in own],
+                  "rpaths": rpaths,
+              }
+
+
+          def macho_places(token, loader_dir, executable_dirs):
+              """Directories or files a load path may mean. Only bundle-relative forms count."""
+              if token.startswith("@loader_path/"):
+                  return [loader_dir / token[len("@loader_path/"):]]
+              if token.startswith("@executable_path/"):
+                  return [directory / token[len("@executable_path/"):] for directory in executable_dirs]
+              if token.startswith("/"):
+                  return [pathlib.Path(token)]
+              return []
+
+
+          def audit_macho(files):
+              objects = [info for info in (macho(path) for path in files) if info is not None]
+              by_path = {info["path"].resolve(): info for info in objects}
+              # Build per-object reachable executable contexts so an executable
+              # NEVER borrows search paths from an unrelated executable, and a
+              # shared library only uses rpaths/executable_path of executables
+              # that actually reach it (or python/bin when loaded as an extension).
+              def resolve_macho_load(info, load, exec_ctx):
+                  here = info["path"].parent
+                  exec_dirs = [exec_ctx["path"].parent] if exec_ctx is not None else [stage / "runtime" / "python" / "bin"]
+                  if load.startswith("@rpath/"):
+                      rest = load[len("@rpath/"):]
+                      candidates = []
+                      for rpath in info["rpaths"]:
+                          candidates += [base / rest for base in macho_places(rpath, here, exec_dirs)]
+                      if exec_ctx is not None and exec_ctx is not info:
+                          for rpath in exec_ctx["rpaths"]:
+                              candidates += [base / rest for base in macho_places(rpath, exec_ctx["path"].parent, exec_dirs)]
+                      return candidates
+                  if load.startswith(("@loader_path/", "@executable_path/")):
+                      return macho_places(load, here, exec_dirs)
+                  return None
+
+              execs = [info for info in objects if info["executable"]]
+              loaders_of = {info["path"].resolve(): [] for info in objects}
+              for exe in execs:
+                  seen = {exe["path"].resolve()}
+                  queue = [exe]
+                  while queue:
+                      cur = queue.pop(0)
+                      for load in cur["loads"]:
+                          if load.startswith(("/usr/lib/", "/System/Library/")):
+                              continue
+                          cands = resolve_macho_load(cur, load, exe)
+                          if cands is None:
+                              continue
+                          for cand in cands:
+                              if bundled(cand):
+                                  rp = cand.resolve()
+                                  if rp in by_path and exe not in loaders_of[rp]:
+                                      loaders_of[rp].append(exe)
+                                  if rp in by_path and rp not in seen:
+                                      seen.add(rp)
+                                      queue.append(by_path[rp])
+                                  break
+
+              for info in objects:
+                  contexts = [info] if info["executable"] else (loaders_of[info["path"].resolve()] or [None])
+                  for load in info["loads"]:
+                      if load.startswith(("/usr/lib/", "/System/Library/")):
+                          continue
+                      if not load.startswith(("@rpath/", "@loader_path/", "@executable_path/")):
+                          problems.append(f"{shown(info['path'])} loads {load}, which is outside the bundle and the OS")
+                          continue
+                      for ctx in contexts:
+                          candidates = resolve_macho_load(info, load, ctx) or []
+                          if not any(bundled(candidate) for candidate in candidates):
+                              ctx_name = shown(ctx["path"]) if ctx is not None else "standalone/python"
+                              problems.append(
+                                  f"{shown(info['path'])} loads {load} (under {ctx_name}), which resolves to no file inside the bundle "
+                                  f"({len(candidates)} location(s) tried)"
+                              )
+              return len(objects)
+
+
+          # ----- Linux: the ELF headers are read directly; no loader is run -----------
+          def elf(path):
+              try:
+                  data = pathlib.Path(path).read_bytes()
+                  if data[4] != 2 or data[5] != 1:
+                      problems.append(f"{shown(path)} is not a 64-bit little-endian ELF file")
+                      return None
+                  (_type, machine, _version, _entry, phoff, _shoff, _flags, _ehsize, phentsize, phnum) = struct.unpack_from(
+                      "<HHIQQQIHHH", data, 16)
+                  if machine != ELF_MACHINE[platform]:
+                      problems.append(f"{shown(path)} is built for ELF machine {machine}, not for {platform}")
+                      return None
+                  segments = []
+                  dynamic = None
+                  interpreter = None
+                  for index in range(phnum):
+                      (p_type, _p_flags, p_offset, p_vaddr, _p_paddr, p_filesz, _p_memsz, _p_align) = struct.unpack_from(
+                          "<IIQQQQQQ", data, phoff + index * phentsize)
+                      if p_type == 1:
+                          segments.append((p_vaddr, p_offset, p_filesz))
+                      elif p_type == 2:
+                          dynamic = (p_offset, p_filesz)
+                      elif p_type == 3:
+                          interpreter = data[p_offset:p_offset + p_filesz].split(b"\0", 1)[0].decode("utf-8")
+                  needed, rpath, runpath = [], [], []
+                  if dynamic is not None:
+                      entries = []
+                      table = None
+                      for position in range(dynamic[0], dynamic[0] + dynamic[1], 16):
+                          tag, value = struct.unpack_from("<qQ", data, position)
+                          if tag == 0:
+                              break
+                          entries.append((tag, value))
+                          if tag == 5:
+                              table = value
+                      if table is None:
+                          raise ValueError("the dynamic section names no string table")
+                      base = None
+                      for vaddr, offset, size in segments:
+                          if vaddr <= table < vaddr + size:
+                              base = offset + (table - vaddr)
+                              break
+                      if base is None:
+                          raise ValueError("the dynamic string table is in no loaded segment")
+
+                      def text(at):
+                          return data[base + at:data.index(b"\0", base + at)].decode("utf-8")
+
+                      for tag, value in entries:
+                          if tag == 1:
+                              needed.append(text(value))
+                          elif tag == 15:
+                              rpath += [item for item in text(value).split(":") if item]
+                          elif tag == 29:
+                              runpath += [item for item in text(value).split(":") if item]
+              except (OSError, ValueError, IndexError, struct.error, UnicodeDecodeError) as error:
+                  stop(f"cannot read the ELF headers of {shown(path)}: {error}. The audit never passes a file it could not read.")
+              return {
+                  "path": path, "interpreter": interpreter, "needed": needed, "rpath": rpath, "runpath": runpath,
+              }
+
+
+          def elf_places(entries, origin):
+              """Bundle-relative search directories; only $ORIGIN forms count."""
+              places = []
+              for entry in entries:
+                  for token in ("${ORIGIN}", "$ORIGIN"):
+                      if entry == token or entry.startswith(token + "/"):
+                          places.append(pathlib.Path(str(origin) + entry[len(token):]))
+                          break
+              return places
+
+
+          def audit_elf(files):
+              objects = [info for info in (elf(path) for path in files) if info is not None]
+              by_path = {info["path"].resolve(): info for info in objects}
+
+              def elf_search_places(info, exe_ctx):
+                  here = info["path"].parent
+                  # With DT_RUNPATH the loader ignores DT_RPATH, its own and inherited.
+                  if info["runpath"]:
+                      return elf_places(info["runpath"], here)
+                  places = elf_places(info["rpath"], here)
+                  if exe_ctx is not None and exe_ctx is not info and not exe_ctx["runpath"]:
+                      places += elf_places(exe_ctx["rpath"], exe_ctx["path"].parent)
+                  return places
+
+              # Build per-object reachable executable contexts so an executable
+              # never inherits DT_RPATH from an unrelated executable.
+              execs = [info for info in objects if info["interpreter"] is not None]
+              loaders_of = {info["path"].resolve(): [] for info in objects}
+              for exe in execs:
+                  seen = {exe["path"].resolve()}
+                  queue = [exe]
+                  while queue:
+                      cur = queue.pop(0)
+                      places = elf_search_places(cur, exe)
+                      for name in cur["needed"]:
+                          if GLIBC.match(name) or "/" in name:
+                              continue
+                          for place in places:
+                              cand = place / name
+                              if bundled(cand):
+                                  rp = cand.resolve()
+                                  if rp in by_path and exe not in loaders_of[rp]:
+                                      loaders_of[rp].append(exe)
+                                  if rp in by_path and rp not in seen:
+                                      seen.add(rp)
+                                      queue.append(by_path[rp])
+                                  break
+
+              for info in objects:
+                  if info["interpreter"] is not None and info["interpreter"] != ELF_LOADER[platform]:
+                      problems.append(
+                          f"{shown(info['path'])} asks for the program interpreter {info['interpreter']}; "
+                          f"only the glibc loader {ELF_LOADER[platform]} is on a supported host"
+                      )
+                  contexts = [info] if info["interpreter"] is not None else (loaders_of[info["path"].resolve()] or [None])
+                  for name in info["needed"]:
+                      if GLIBC.match(name):
+                          continue
+                      for ctx in contexts:
+                          places = elf_search_places(info, ctx)
+                          if "/" in name or not any(bundled(place / name) for place in places):
+                              ctx_name = shown(ctx["path"]) if ctx is not None else "standalone"
+                              problems.append(
+                                  f"{shown(info['path'])} needs {name} (under {ctx_name}), which is not a glibc library and is not found through "
+                                  f"an $ORIGIN-relative RPATH or RUNPATH inside the bundle"
+                              )
+              return len(objects)
+
+
+          if not native.is_dir():
+              print("No native payload in this bundle; nothing to audit.")
+              sys.exit(0)
+
+          wanted = "macho" if platform.startswith("macos-") else "elf"
+          selected = []
+          others = 0
+          for directory, dirnames, filenames in os.walk(native, followlinks=False):
+              dirnames.sort()
+              for name in sorted(filenames):
+                  path = pathlib.Path(directory) / name
+                  if path.is_symlink() or not path.is_file():
+                      stop(f"{shown(path)} is not a regular file")
+                  try:
+                      kind = kind_of(path)
+                  except OSError as error:
+                      stop(f"cannot read {shown(path)}: {error}")
+                  if kind == wanted:
+                      selected.append(path)
+                  elif kind is not None:
+                      problems.append(f"{shown(path)} is a {'Mach-O' if kind == 'macho' else 'ELF'} file, which cannot run on {platform}")
+                  else:
+                      others += 1
+
+          audited = audit_macho(selected) if wanted == "macho" else audit_elf(selected)
+          for problem in problems:
+              print("::error title=Template B native audit::" + problem)
+          if problems:
+              sys.exit(1)
+          print(
+              f"Native audit: {audited} object file(s) load only bundled and OS libraries; "
+              f"{others} other file(s) (scripts or data) carry no load commands."
+          )
+          PYAUDIT
+
+      - name: Generate the SBOM with the owner's pinned generator
+        if: ${{ inputs.generate_sbom }}
+        run: |
+          set -euo pipefail
+          export SBOM_OUTPUT="$WORK/SBOM.spdx.json"
+          bash -euo pipefail -c "$SBOM_COMMAND"
+          [ -f "$SBOM_OUTPUT" ] && [ ! -L "$SBOM_OUTPUT" ] || { echo "::error::sbom_command did not write a regular file to \$SBOM_OUTPUT"; exit 1; }
+          "$PY" -I -B - "$SBOM_OUTPUT" <<'PYSBOM' || { echo "::error::sbom_command did not write an SPDX JSON object to \$SBOM_OUTPUT"; exit 1; }
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              document = json.load(handle)
+          sys.exit(0 if isinstance(document, dict) and isinstance(document.get("spdxVersion"), str) else 1)
+          PYSBOM
+          install -m 0644 -- "$SBOM_OUTPUT" "$STAGE/SBOM.spdx.json"
+
+      - name: Inventory every file, write the archive, and verify the archive statically
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template B archive::$*"; exit 1; }
+          export LC_ALL=C TZ=UTC
+
+          # A list of the bundled components, as an aid for the owner's rights
+          # inventory. It is uploaded as its own artifact, not shipped in the
+          # archive and not stored next to it.
+          "$PY" -I -B - >"$WORK/components/bundled-components-$PLATFORM.txt" <<'PYLIST'
+          import importlib.metadata
+          import sys
+
+          print(f"cpython {sys.version.split()[0]} (the interpreter archive pinned in the bundle lock)")
+          rows = set()
+          for dist in importlib.metadata.distributions():
+              meta = dist.metadata
+              terms = (meta.get("License-Expression") or meta.get("License") or "see its dist-info").strip()
+              rows.add(f"{meta['Name']} {dist.version} | {terms.splitlines()[0][:80] if terms else 'see its dist-info'}")
+          print("\n".join(sorted(rows, key=str.lower)))
+          PYLIST
+          if [ -d "$STAGE/runtime/native" ]; then
+            (cd "$STAGE/runtime/native" && find . -type f -print | sed -e 's|^\./|native: |' | sort) >>"$WORK/components/bundled-components-$PLATFORM.txt"
+          fi
+
+          # SHA256SUMS and the archive are written by the pinned interpreter, so
+          # no name ever passes through a shell or a line-oriented tool.
+          "$PY" -I -B - <<'PYARCHIVE'
+          """Write SHA256SUMS and the release archive from the staged bundle.
+
+          Only regular files are inventoried and archived; a link or special file
+          stops the build. Every name is checked before it is used. The archive is
+          reproducible: members in byte order of their paths, owner 0, the commit
+          time as modification time, modes 0755 or 0644, and a gzip header with no
+          name and no time.
+          """
+          import gzip
+          import hashlib
+          import os
+          import stat
+          import sys
+          import tarfile
+
+          root_parent = os.environ["STAGE_ROOT"]
+          top = os.environ["TOP"]
+          epoch = int(os.environ["SOURCE_DATE_EPOCH"])
+          root = os.path.join(root_parent, top)
+          archive = os.path.join(os.environ["WORK"], "upload", top + ".tar.gz")
+
+
+          def fail(message):
+              print("::error title=Template B archive::" + message)
+              sys.exit(1)
+
+
+          def check_name(name, where):
+              try:
+                  name.encode("utf-8")
+              except UnicodeEncodeError:
+                  fail(f"a name under {where or 'the bundle root'} is not valid UTF-8")
+              if (
+                  name in (".", "..") or name.startswith("-") or name != name.strip(" ") or "\\" in name
+                  or any(ord(char) < 32 or ord(char) == 127 for char in name)
+              ):
+                  fail(
+                      f"unsafe name {name!r} under {where or 'the bundle root'}: no control character, backslash, "
+                      "leading '-' or leading or trailing space may enter a release archive"
+                  )
+
+
+          files = []
+          for directory, dirnames, filenames in os.walk(root, followlinks=False):
+              dirnames.sort()
+              base = os.path.relpath(directory, root)
+              base = "" if base == "." else base.replace(os.sep, "/")
+              for name in dirnames:
+                  check_name(name, base)
+                  if not stat.S_ISDIR(os.lstat(os.path.join(directory, name)).st_mode):
+                      fail(f"{base + '/' if base else ''}{name} is a link, not a directory; a release archive holds regular files only")
+              for name in filenames:
+                  check_name(name, base)
+                  status = os.lstat(os.path.join(directory, name))
+                  path = (base + "/" if base else "") + name
+                  if not stat.S_ISREG(status.st_mode):
+                      fail(f"{path} is a link or a special file; a release archive holds regular files only")
+                  if status.st_nlink != 1:
+                      fail(f"{path} has more than one hard link")
+                  files.append(path)
+          if "SHA256SUMS" in files:
+              files.remove("SHA256SUMS")
+
+          # Names that differ only by case cannot be unpacked on every supported
+          # platform, and the verifier refuses them.
+          folded = {}
+          for path in files:
+              parts = path.split("/")
+              for length in range(1, len(parts) + 1):
+                  prefix = "/".join(parts[:length])
+                  other = folded.setdefault(prefix.casefold(), prefix)
+                  if other != prefix:
+                      fail(f"{other} and {prefix} differ only by case. Remove one of them from the bundle inputs.")
+
+          files.sort(key=lambda path: path.encode("utf-8"))
+          lines = []
+          for path in files:
+              digest = hashlib.sha256()
+              with open(os.path.join(root, *path.split("/")), "rb") as handle:
+                  for block in iter(lambda: handle.read(1 << 20), b""):
+                      digest.update(block)
+              lines.append(f"{digest.hexdigest()}  {path}\n".encode("utf-8"))
+          sums = os.path.join(root, "SHA256SUMS")
+          with open(sums, "wb") as handle:
+              handle.write(b"".join(lines))
+          os.chmod(sums, 0o644)
+
+          members = sorted(files + ["SHA256SUMS"], key=lambda path: (top + "/" + path).encode("utf-8"))
+          with open(archive, "xb") as raw:
+              with gzip.GzipFile(filename="", mode="wb", compresslevel=9, fileobj=raw, mtime=0) as packed:
+                  with tarfile.open(fileobj=packed, mode="w", format=tarfile.GNU_FORMAT) as tar:
+                      for path in members:
+                          source = os.path.join(root, *path.split("/"))
+                          status = os.lstat(source)
+                          info = tarfile.TarInfo(top + "/" + path)
+                          info.type = tarfile.REGTYPE
+                          info.size = status.st_size
+                          info.mtime = epoch
+                          info.mode = 0o755 if status.st_mode & 0o111 else 0o644
+                          info.uid = info.gid = 0
+                          info.uname = info.gname = ""
+                          with open(source, "rb") as handle:
+                              tar.addfile(info, handle)
+
+          digest = hashlib.sha256()
+          with open(archive, "rb") as handle:
+              for block in iter(lambda: handle.read(1 << 20), b""):
+                  digest.update(block)
+          with open(os.path.join(os.environ["WORK"], "archive.sha256"), "w", encoding="ascii") as handle:
+              handle.write(digest.hexdigest() + "\n")
+          print(f"{digest.hexdigest()}  {top}.tar.gz ({len(members)} files)")
+          PYARCHIVE
+
+          flags=(--require-notices --expect-version "$RELEASE_VERSION")
+          if [ -n "$SKILL_PATH" ]; then flags+=(--require-skill); fi
+          (cd "$WORK/upload" && sh "$GITHUB_WORKSPACE/$TEMPLATES_DIR/verify-release-archive.sh" --tool "$TOOL_NAME" --archive "$TOP.tar.gz" "${flags[@]}")
+
+      - name: Record the archive's digest
+        id: record
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template B archive::$*"; exit 1; }
+          archive="$WORK/upload/$TOP.tar.gz"
+          # The artifact must hold this one file and nothing else.
+          count=$(find "$WORK/upload" -mindepth 1 | wc -l | tr -d ' ')
+          [ "$count" = 1 ] && [ -f "$archive" ] && [ ! -L "$archive" ] || fail "the upload directory must hold exactly one regular file, $TOP.tar.gz"
+          if command -v sha256sum >/dev/null 2>&1; then digest=$(sha256sum <"$archive" | cut -c1-64); else digest=$(shasum -a 256 <"$archive" | cut -c1-64); fi
+          hex='^[0-9a-f]{64}$'
+          [[ "$digest" =~ $hex ]] || fail "could not compute the SHA-256 of the archive"
+          [ "$digest" = "$(cat "$WORK/archive.sha256")" ] || fail "the archive changed after it was written"
+          echo "archive_sha256_${PLATFORM//-/_}=$digest" >>"$GITHUB_OUTPUT"
+          echo "$digest  $TOP.tar.gz"
+
+      - name: Upload the archive (exactly one file)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ matrix.platform }}
+          path: ${{ runner.temp }}/upload/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Upload the bundled-components list (aid for the rights inventory)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: components-${{ matrix.platform }}
+          path: ${{ runner.temp }}/components/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 4. Verification on a fresh native runner per platform: no build
+  #    environment, no pip cache, no toolchain from the bundle job. Each leg
+  #    records a receipt; nothing is signed or published unless every leg
+  #    passes. The macOS legs run these steps with bash 3.2.
+  # ---------------------------------------------------------------------------
+  verify:
+    name: Verification (${{ matrix.platform }})
+    needs: [plan, bundle]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    # One output per platform. Each leg sets only its own, so `collect` reads a
+    # separate receipt for every planned platform.
+    outputs:
+      receipt_macos_arm64: ${{ steps.receipt.outputs.receipt_macos_arm64 }}
+      receipt_macos_x86_64: ${{ steps.receipt.outputs.receipt_macos_x86_64 }}
+      receipt_linux_x86_64: ${{ steps.receipt.outputs.receipt_linux_x86_64 }}
+      receipt_linux_arm64: ${{ steps.receipt.outputs.receipt_linux_arm64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      # The digest this platform's own bundle leg recorded.
+      BUNDLED_SHA256: ${{ needs.bundle.outputs[format('archive_sha256_{0}', matrix.key)] }}
+    steps:
+      - name: Check out the capability repository (for the pinned verifier)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download this platform's archive by its exact artifact name
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-${{ matrix.platform }}
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Host smoke test - verify the bundle and run the baseline CLI (clean PATH; network NOT denied)
+        id: host
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template B verification::$*"; exit 1; }
+          work="$RUNNER_TEMP"
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          cd "$work/release-archives"
+
+          # The artifact must hold exactly this archive, with the digest the
+          # bundle leg recorded for this platform.
+          count=$(find . -mindepth 1 | wc -l | tr -d ' ')
+          [ "$count" = 1 ] && [ -f "$archive" ] && [ ! -L "$archive" ] || fail "artifact archive-$PLATFORM must hold exactly one regular file named $archive"
+          if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$archive" | cut -c1-64); else got=$(shasum -a 256 <"$archive" | cut -c1-64); fi
+          hex='^[0-9a-f]{64}$'
+          [[ "$BUNDLED_SHA256" =~ $hex ]] || fail "the $PLATFORM bundle leg recorded no archive digest"
+          [ "$got" = "$BUNDLED_SHA256" ] || fail "$archive is not the archive the $PLATFORM bundle leg recorded"
+
+          flags=(--require-notices --run-cli --expect-version "$RELEASE_VERSION")
+          if [ -n "$SKILL_PATH" ]; then flags+=(--require-skill); fi
+
+          # env -i removes every variable of the runner: no PYTHONPATH, no
+          # VIRTUAL_ENV, no pyenv shims, no toolchain directory on PATH. The
+          # verifier then runs the tool with PATH=/usr/bin:/bin and a temporary
+          # HOME, so the bundle must bring its interpreter, packages and tools.
+          # It runs --version, --version --json, doctor --json, one captured
+          # discover --json that it compares with manifest.json, and the
+          # invalid-argument probe. This host run does not deny network access;
+          # it is a clean-PATH smoke test, not offline evidence.
+          clean_home=$(mktemp -d "$work/clean-home.XXXXXX")
+          env -i PATH=/usr/bin:/bin HOME="$clean_home" TMPDIR="$clean_home" \
+            sh "$GITHUB_WORKSPACE/$TEMPLATES_DIR/verify-release-archive.sh" --tool "$TOOL_NAME" --archive "$archive" "${flags[@]}"
+          if [ -e /usr/bin/python3 ]; then
+            echo "::notice::This runner keeps a python3 in /usr/bin, so this leg cannot show a host without Python. The launcher never looks up an interpreter on PATH; set clean_host_image for a Linux run with no Python and no network."
+          fi
+          echo "sha256=$got" >>"$GITHUB_OUTPUT"
+
+      - name: Skill drift check against this platform's shipped launcher
+        id: skill
+        if: ${{ inputs.skill_path != '' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template B skill drift::$*"; exit 1; }
+          work="$RUNNER_TEMP"
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          # The archive passed the verifier in the step above, so its members
+          # are regular files under one top-level directory.
+          unpacked=$(mktemp -d "$work/skill.XXXXXX")
+          (cd "$work/release-archives" && tar -xzf "$archive" -C "$unpacked")
+          root="$unpacked/$TOOL_NAME-$RELEASE_VERSION-$PLATFORM"
+          export PLECTARIUM_TOOL_BIN="$root/bin/$TOOL_NAME"
+          export PLECTARIUM_SKILL_PATH="$root/SKILL.md"
+          [ -f "$PLECTARIUM_TOOL_BIN" ] && [ -f "$PLECTARIUM_SKILL_PATH" ] || fail "the $PLATFORM archive holds no launcher or no SKILL.md"
+          bash -euo pipefail -c "$SKILL_DRIFT_CHECK_COMMAND"
+
+      - name: Network-denied container qualification with no Python (Linux with clean_host_image)
+        id: netdeny
+        if: ${{ runner.os == 'Linux' && inputs.clean_host_image != '' }}
+        run: |
+          set -euo pipefail
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          flags=(--require-notices --run-cli --expect-version "$RELEASE_VERSION")
+          if [ -n "$SKILL_PATH" ]; then flags+=(--require-skill); fi
+          mounts=(
+            --volume "$RUNNER_TEMP/release-archives/$archive:/in/$archive:ro"
+            --volume "$GITHUB_WORKSPACE/$TEMPLATES_DIR/verify-release-archive.sh:/in/verify-release-archive.sh:ro"
+          )
+          posture=(--rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65532:65532
+            --tmpfs /tmp:rw,exec,nosuid,nodev,mode=1777 --env TMPDIR=/tmp --env HOME=/tmp)
+          if docker run "${posture[@]}" "$CLEAN_HOST_IMAGE" sh -c 'command -v python3 || command -v python'; then
+            echo "::error::clean_host_image provides the interpreter printed above, so it cannot show a host without Python"
+            exit 1
+          fi
+          docker run "${posture[@]}" "${mounts[@]}" "$CLEAN_HOST_IMAGE" \
+            sh /in/verify-release-archive.sh --tool "$TOOL_NAME" --archive "/in/$archive" "${flags[@]}"
+
+      - name: Record this platform's verification receipt
+        id: receipt
+        env:
+          ARCHIVE_SHA256: ${{ steps.host.outputs.sha256 }}
+          SKILL_OUTCOME: ${{ steps.skill.outcome }}
+          NETDENY_OUTCOME: ${{ steps.netdeny.outcome }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Template B verification::$*"; exit 1; }
+          hex='^[0-9a-f]{64}$'
+          [[ "$ARCHIVE_SHA256" =~ $hex ]] || fail "the host verification recorded no archive digest"
+          if [ -n "$SKILL_PATH" ]; then
+            [ "$SKILL_OUTCOME" = success ] || fail "the skill drift check did not pass on $PLATFORM"
+            skill=passed
+          else
+            skill=not-applicable
+          fi
+          if [ "$NETDENY_OUTCOME" = success ]; then
+            denied=true
+            evidence="network-denied container qualification RAN and passed (no Python in the container)"
+          else
+            denied=false
+            evidence="clean-PATH host smoke test only; network access was NOT denied"
+            [ "$REQUIRE_NETWORK_DENIED_VERIFY" != true ] || fail "require_network_denied_verify is set, but no network-denied qualification ran on $PLATFORM"
+          fi
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          printf 'receipt_%s={"archive":"%s","network_denied":%s,"platform":"%s","sha256":"%s","skill_drift":"%s"}\n' \
+            "${PLATFORM//-/_}" "$archive" "$denied" "$PLATFORM" "$ARCHIVE_SHA256" "$skill" >>"$GITHUB_OUTPUT"
+          {
+            echo "### Verification: $PLATFORM"
+            echo "- \`$archive\` sha256 \`$ARCHIVE_SHA256\`"
+            echo "- Baseline CLI and the single captured discover/manifest comparison passed."
+            echo "- Skill drift check: $skill"
+            echo "- Offline evidence: $evidence"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 5. Collect the verified archives and fix the release set. Each planned
+  #    platform's artifact is downloaded by its exact name into its own
+  #    directory; no name pattern is used and nothing is merged. ARCHIVES.sha256
+  #    is built only from archives that match their verification receipt.
+  # ---------------------------------------------------------------------------
+  collect:
+    name: Collect the verified archives and fix the release set
+    needs: [plan, bundle, verify]
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 15
+    outputs:
+      archive_digests: ${{ steps.collect.outputs.archive_digests }}
+      archives_sha256: ${{ steps.collect.outputs.archives_sha256 }}
+      network_denied: ${{ steps.collect.outputs.network_denied }}
+    env:
+      PLATFORM_LIST: ${{ needs.plan.outputs.platform_list }}
+      VERIFY_RECEIPTS: ${{ toJSON(needs.verify.outputs) }}
+      BUNDLE_DIGESTS: ${{ toJSON(needs.bundle.outputs) }}
+    steps:
+      - name: Download the archive (macos-arm64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-arm64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-macos-arm64
+          path: ${{ runner.temp }}/platform-archives/macos-arm64
+
+      - name: Download the archive (macos-x86_64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'macos-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-macos-x86_64
+          path: ${{ runner.temp }}/platform-archives/macos-x86_64
+
+      - name: Download the archive (linux-x86_64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-x86_64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-linux-x86_64
+          path: ${{ runner.temp }}/platform-archives/linux-x86_64
+
+      - name: Download the archive (linux-arm64)
+        if: ${{ contains(fromJSON(needs.plan.outputs.platform_list), 'linux-arm64') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-linux-arm64
+          path: ${{ runner.temp }}/platform-archives/linux-arm64
+
+      - name: Require one matching receipt per planned platform and write ARCHIVES.sha256
+        id: collect
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template B release set::$*"; exit 1; }
+          downloads="$RUNNER_TEMP/platform-archives"
+          out="$RUNNER_TEMP/release-archives"
+          index="$RUNNER_TEMP/release-index"
+          mkdir -p "$out" "$index"
+          mapfile -t platforms < <(jq -r '.[]' <<<"$PLATFORM_LIST")
+          [ "${#platforms[@]}" -gt 0 ] || fail "the plan lists no platform"
+          verified="$RUNNER_TEMP/verified.sha256"
+          : >"$verified"
+          denied=0
+          rows=''
+          for platform in "${platforms[@]}"; do
+            case "$platform" in
+              macos-arm64 | macos-x86_64 | linux-x86_64 | linux-arm64) ;;
+              *) fail "unsupported platform in the plan: '$platform'" ;;
+            esac
+            archive="$TOOL_NAME-$RELEASE_VERSION-$platform.tar.gz"
+            dir="$downloads/$platform"
+
+            # Exactly one file, with the expected name, in this platform's own
+            # download directory. Zero extra files.
+            [ -d "$dir" ] && [ ! -L "$dir" ] || fail "no artifact was downloaded for $platform"
+            [ "$(find "$dir" -mindepth 1 | wc -l)" -eq 1 ] && [ -f "$dir/$archive" ] && [ ! -L "$dir/$archive" ] ||
+              fail "artifact archive-$platform must hold exactly one regular file named $archive and nothing else"
+
+            receipt=$(jq -r --arg key "receipt_${platform//-/_}" '.[$key] // ""' <<<"$VERIFY_RECEIPTS")
+            [ -n "$receipt" ] || fail "no verification receipt for $platform. Every planned platform must pass verification before anything is signed or published."
+            jq -e --arg platform "$platform" --arg archive "$archive" '
+              type == "object"
+              and (keys == ["archive", "network_denied", "platform", "sha256", "skill_drift"])
+              and .platform == $platform and .archive == $archive
+              and (.sha256 | type == "string" and test("^[0-9a-f]{64}$"))
+              and (.network_denied | type == "boolean")
+              and (.skill_drift == "passed" or .skill_drift == "not-applicable")' <<<"$receipt" >/dev/null ||
+              fail "the verification receipt for $platform is malformed or names another archive"
+            digest=$(jq -r '.sha256' <<<"$receipt")
+            skill=$(jq -r '.skill_drift' <<<"$receipt")
+            [ "$(sha256sum <"$dir/$archive" | cut -c1-64)" = "$digest" ] || fail "$archive is not the file the $platform leg verified"
+            [ "$(jq -r --arg key "archive_sha256_${platform//-/_}" '.[$key] // ""' <<<"$BUNDLE_DIGESTS")" = "$digest" ] ||
+              fail "$archive is not the file the $platform bundle leg recorded"
+            if [ -n "$SKILL_PATH" ] && [ "$skill" != passed ]; then
+              fail "SKILL.md ships, but the skill drift check did not pass on $platform"
+            fi
+            if [ "$(jq -r '.network_denied' <<<"$receipt")" = true ]; then
+              denied=$((denied + 1))
+              evidence="network-denied container qualification ran"
+            else
+              evidence="host smoke test only; network NOT denied"
+              [ "$REQUIRE_NETWORK_DENIED_VERIFY" != true ] || fail "require_network_denied_verify is set, but $platform has no network-denied qualification"
+            fi
+            mv -- "$dir/$archive" "$out/$archive"
+            printf '%s  %s\n' "$digest" "$archive" >>"$verified"
+            rows="$rows| $platform | \`$archive\` | \`$digest\` | $skill | $evidence |"$'\n'
+          done
+
+          # No download directory beyond the planned platforms.
+          cmp -s <(printf '%s\n' "${platforms[@]}" | sort) <(find "$downloads" -mindepth 1 -maxdepth 1 -print | sed -e 's|.*/||' | sort) ||
+            fail "an artifact was downloaded for a platform that is not in the plan"
+
+          # ARCHIVES.sha256 is built from the verified list and from nothing
+          # else. It is what an archive-level signature or attestation binds.
+          sort -k 2 "$verified" >"$out/ARCHIVES.sha256"
+          (cd "$out" && sha256sum --check --strict ARCHIVES.sha256)
+          cp "$out/ARCHIVES.sha256" "$index/ARCHIVES.sha256"
+
+          if [ "$denied" -eq "${#platforms[@]}" ]; then network=all; elif [ "$denied" -gt 0 ]; then network=partial; else network=none; fi
+          {
+            echo "archive_digests=$(jq -R -s -c 'split("\n") | map(select(length > 66) | {key: .[66:], value: .[0:64]}) | from_entries' "$out/ARCHIVES.sha256")"
+            echo "archives_sha256=$(sha256sum <"$out/ARCHIVES.sha256" | cut -c1-64)"
+            echo "network_denied=$network"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "### Release set: $TOOL_NAME $RELEASE_VERSION"
+            echo "| Platform | Archive | SHA-256 | Skill drift | Offline evidence |"
+            echo "| --- | --- | --- | --- | --- |"
+            printf '%s' "$rows"
+            echo
+            echo "Network-denied qualification: **$network** of the planned platforms. A host smoke test is not offline evidence."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the verified release set
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+      - name: Upload the digest list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-index
+          path: ${{ runner.temp }}/release-index/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 6. Optional archive-level signature or attestation through the owner's hook.
+  #    Distribution authentication only; not capability-result trust (FQ-005).
+  #    Runs before any publication: the image push and the release wait for it.
+  # ---------------------------------------------------------------------------
+  sign:
+    name: Archive signing hook (owner-provisioned)
+    needs: [plan, collect, release-gate]
+    if: >-
+      ${{ inputs.sign_archive
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 15
+    env:
+      ARCHIVES_SHA256_DIGEST: ${{ needs.collect.outputs.archives_sha256 }}
+      SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+      RELEASE_TOOL: ${{ inputs.tool_name }}
+      RELEASE_COMMIT_SHA: ${{ needs.plan.outputs.source_commit }}
+      RELEASE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Check out the capability repository (for the owner's hook)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the verified release set by its exact artifact name
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Bind the verified release set and write the release identity record
+        env:
+          RELEASE_ARCHIVES_DIR: ${{ runner.temp }}/release-archives
+          SIGNATURE_OUTPUT_DIR: ${{ runner.temp }}/release-signatures
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template B signing::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never sign"
+          [ "$GITHUB_SHA" = "$SOURCE_COMMIT" ] || fail "the event commit is not the planned commit"
+          [ -n "$SIGN_COMMAND" ] && [ -n "$SIGN_VERIFY_COMMAND" ] || fail "sign_archive needs sign_command and sign_verify_command"
+
+          # The downloaded files must be exactly the set that `collect` built
+          # from the verification receipts.
+          cd "$RELEASE_ARCHIVES_DIR"
+          [ "$(sha256sum <ARCHIVES.sha256 | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the collection job fixed"
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "an archive differs from ARCHIVES.sha256"
+          [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || fail "the release set holds something that is not a regular file"
+          cmp -s <({ cut -c67- ARCHIVES.sha256; echo ARCHIVES.sha256; } | sort) <(find . -mindepth 1 -type f -print | sed -e 's|^\./||' | sort) ||
+            fail "the release set holds a file beyond the verified archives and ARCHIVES.sha256"
+
+          mkdir -p "$SIGNATURE_OUTPUT_DIR" inventories
+          while IFS= read -r archive; do
+            name=${archive%.tar.gz}
+            tar -xzOf "$archive" "$name/SHA256SUMS" >"inventories/$name.SHA256SUMS"
+          done < <(cut -c67- ARCHIVES.sha256)
+
+          # What the signature must bind: this repository, tool, version and
+          # commit, and the exact bytes of ARCHIVES.sha256.
+          {
+            echo "schema=plectarium-release-identity.v1"
+            echo "repository=$RELEASE_REPOSITORY"
+            echo "tool=$RELEASE_TOOL"
+            echo "version=$RELEASE_VERSION"
+            echo "commit=$RELEASE_COMMIT_SHA"
+            echo "archives_sha256=$ARCHIVES_SHA256_DIGEST"
+          } >RELEASE-IDENTITY.txt
+          cp RELEASE-IDENTITY.txt "$RUNNER_TEMP/release-identity.expected"
+          cat RELEASE-IDENTITY.txt
+
+      - name: Run the owner's signing hook
+        env:
+          RELEASE_ARCHIVES_DIR: ${{ runner.temp }}/release-archives
+          RELEASE_IDENTITY_FILE: ${{ runner.temp }}/release-archives/RELEASE-IDENTITY.txt
+          ARCHIVES_SHA256_FILE: ${{ runner.temp }}/release-archives/ARCHIVES.sha256
+          SIGNATURE_OUTPUT_DIR: ${{ runner.temp }}/release-signatures
+          SIGNING_KEY_REF: ${{ secrets.signing_key_ref }}
+        run: |
+          set -euo pipefail
+          # Fail closed: without the owner's key reference the hook is not run
+          # and nothing later treats the release as signed.
+          [ -n "${SIGNING_KEY_REF:-}" ] || { echo "::error title=Template B signing::sign_archive needs the signing_key_ref secret. Nothing was signed."; exit 1; }
+          bash -euo pipefail -c "$SIGN_COMMAND"
+
+      - name: Verify the signature against the release identity (no secret; two negative controls)
+        env:
+          RELEASE_ARCHIVES_DIR: ${{ runner.temp }}/release-archives
+          RELEASE_IDENTITY_FILE: ${{ runner.temp }}/release-archives/RELEASE-IDENTITY.txt
+          ARCHIVES_SHA256_FILE: ${{ runner.temp }}/release-archives/ARCHIVES.sha256
+          SIGNATURE_OUTPUT_DIR: ${{ runner.temp }}/release-signatures
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template B signing::$*"; exit 1; }
+
+          # The hook must not have changed what it was asked to sign.
+          cd "$RELEASE_ARCHIVES_DIR"
+          [ "$(sha256sum <ARCHIVES.sha256 | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "the signing hook changed ARCHIVES.sha256"
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "the signing hook changed an archive"
+          cmp -s RELEASE-IDENTITY.txt "$RUNNER_TEMP/release-identity.expected" || fail "the signing hook changed RELEASE-IDENTITY.txt"
+
+          # Signature files: flat, regular, plainly named, at least one non-empty.
+          [ -d "$SIGNATURE_OUTPUT_DIR" ] && [ ! -L "$SIGNATURE_OUTPUT_DIR" ] || fail "SIGNATURE_OUTPUT_DIR is not a directory"
+          [ -z "$(find "$SIGNATURE_OUTPUT_DIR" -mindepth 1 ! -type f -print -quit)" ] ||
+            fail "SIGNATURE_OUTPUT_DIR may hold regular files only: no directory, link or special file"
+          plain='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+          count=0
+          while IFS= read -r -d '' file; do
+            name=${file##*/}
+            [[ "$name" =~ $plain ]] || fail "a signature file has an unsafe name"
+            [ ! -e "$RELEASE_ARCHIVES_DIR/$name" ] || fail "signature file '$name' has the name of a release file"
+            if [ -s "$file" ]; then count=$((count + 1)); fi
+          done < <(find "$SIGNATURE_OUTPUT_DIR" -mindepth 1 -type f -print0)
+          [ "$count" -gt 0 ] || fail "sign_command wrote no non-empty signature or attestation file to \$SIGNATURE_OUTPUT_DIR"
+
+          # The owner's verification runs from the checkout, like the hook, and
+          # without the signing secret.
+          verify_signature() { (cd "$GITHUB_WORKSPACE" && bash -euo pipefail -c "$SIGN_VERIFY_COMMAND"); }
+
+          # 1. It must accept the true release identity.
+          verify_signature ||
+            fail "sign_verify_command rejected the signature for $RELEASE_REPOSITORY $RELEASE_TOOL $RELEASE_VERSION at $RELEASE_COMMIT_SHA"
+
+          # 2. Negative control: another commit. A verification that still
+          #    passes does not bind the commit, so it proves nothing.
+          other_commit=$(printf '%s' "$RELEASE_COMMIT_SHA" | tr '0-9a-f' '1-9a-f0')
+          if (export RELEASE_COMMIT_SHA="$other_commit"; verify_signature) >"$RUNNER_TEMP/control-commit.log" 2>&1; then
+            fail "sign_verify_command accepted the signature for a different commit ($other_commit). It must fail unless the signature binds the exact RELEASE_COMMIT_SHA."
+          fi
+
+          # 3. Negative control: the same archives under an altered
+          #    ARCHIVES.sha256. A verification that still passes does not bind
+          #    the archive digests.
+          control="$RUNNER_TEMP/sign-control"
+          mkdir -p "$control/inventories"
+          while IFS= read -r archive; do
+            ln "$archive" "$control/$archive" 2>/dev/null || cp "$archive" "$control/$archive"
+            cp "inventories/${archive%.tar.gz}.SHA256SUMS" "$control/inventories/"
+          done < <(cut -c67- ARCHIVES.sha256)
+          cp RELEASE-IDENTITY.txt "$control/RELEASE-IDENTITY.txt"
+          { head -c 1 ARCHIVES.sha256 | tr '0-9a-f' '1-9a-f0'; tail -c +2 ARCHIVES.sha256; } >"$control/ARCHIVES.sha256"
+          ! cmp -s ARCHIVES.sha256 "$control/ARCHIVES.sha256" || fail "could not build the altered ARCHIVES.sha256 control"
+          if (export RELEASE_ARCHIVES_DIR="$control" ARCHIVES_SHA256_FILE="$control/ARCHIVES.sha256" RELEASE_IDENTITY_FILE="$control/RELEASE-IDENTITY.txt"
+            verify_signature) >"$RUNNER_TEMP/control-archives.log" 2>&1; then
+            fail "sign_verify_command accepted the signature for an altered ARCHIVES.sha256. It must fail unless the signature binds the exact archive digests."
+          fi
+
+          # Publish the identity record next to the signature it explains.
+          install -m 0644 RELEASE-IDENTITY.txt "$SIGNATURE_OUTPUT_DIR/RELEASE-IDENTITY.txt"
+          {
+            echo "### Archive signing"
+            echo "- The owner's hook signed \`$RELEASE_TOOL $RELEASE_VERSION\` at \`$RELEASE_COMMIT_SHA\`; ARCHIVES.sha256 is \`$ARCHIVES_SHA256_DIGEST\`."
+            echo "- \`sign_verify_command\` accepted the true identity and rejected both an altered commit and an altered ARCHIVES.sha256."
+            echo "- Distribution authentication only; this is not capability-result trust (DEC-0009 FQ-005)."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the signatures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-signatures
+          path: ${{ runner.temp }}/release-signatures/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 7. Draft Homebrew formula. A build artifact only; no tap is touched.
+  # ---------------------------------------------------------------------------
+  homebrew-formula:
+    name: Render the draft Homebrew formula
+    needs: [plan, collect]
+    if: ${{ inputs.homebrew_formula_name != '' }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+      ARCHIVES_SHA256_DIGEST: ${{ needs.collect.outputs.archives_sha256 }}
+    steps:
+      - name: Check out the capability repository (for the pinned template)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the digest list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-index
+          path: ${{ runner.temp }}/release-index
+
+      - name: Render and syntax-check the formula
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template B formula::$*"; exit 1; }
+          sums="$RUNNER_TEMP/release-index/ARCHIVES.sha256"
+          [ "$(sha256sum <"$sums" | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the collection job fixed"
+
+          # Homebrew's `license "<id>"` takes one SPDX identifier. A compound
+          # expression is Ruby DSL (any_of:, all_of:, with:), which this
+          # renderer does not write.
+          if [ -n "$LICENSE_SPDX" ]; then
+            allowed_spdx='^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|MPL-2\.0|GPL-2\.0-only|GPL-2\.0-or-later|GPL-3\.0-only|GPL-3\.0-or-later|LGPL-2\.1-only|LGPL-2\.1-or-later|LGPL-3\.0-only|LGPL-3\.0-or-later|AGPL-3\.0-only|AGPL-3\.0-or-later|Unlicense|0BSD|BSL-1\.0|CC0-1\.0|Zlib|PostgreSQL|EPL-2\.0|EUPL-1\.2|Parity-7\.0\.0|PolyForm-Noncommercial-1\.0\.0|PolyForm-Small-Business-1\.0\.0|LicenseRef-[A-Za-z0-9.-]+)$'
+            if ! [[ "$LICENSE_SPDX" =~ $allowed_spdx ]]; then
+              fail "license_spdx '$LICENSE_SPDX' is not a recognized single SPDX identifier. Pass a canonical single identifier (for example MIT or Apache-2.0) or LicenseRef-<id>, or leave license_spdx empty and write the compound license stanza in Homebrew's Ruby DSL (any_of:, all_of:, with:) by hand in the draft."
+            fi
+          fi
+
+          # Optional external tools only. Each name is checked, and the list
+          # reaches awk as one value, never as shell words.
+          formulae=()
+          IFS=$' \t\n' read -r -d '' -a formulae <<<"$HOMEBREW_NATIVE_FORMULAE" || true
+          formula='^[a-z0-9][a-z0-9@.+-]*$'
+          for name in ${formulae[@]+"${formulae[@]}"}; do
+            [[ "$name" =~ $formula ]] || fail "homebrew_native_formulae: '$name' is not a plain formula name"
+          done
+          optional_tools="${formulae[*]-}"
+
+          # Called only in plain assignments, so a missing digest stops the step.
+          digest() {
+            awk -v name="$TOOL_NAME-$RELEASE_VERSION-$1.tar.gz" '
+              substr($0, 65, 2) == "  " && substr($0, 67) == name { value = substr($0, 1, 64); n++ }
+              END { if (n != 1) exit 1; print value }' "$sums" ||
+              { echo "::error title=Template B formula::ARCHIVES.sha256 does not hold exactly one record for $1" >&2; return 1; }
+          }
+          sha_darwin_arm64=$(digest macos-arm64)
+          sha_darwin_x86_64=$(digest macos-x86_64)
+          sha_linux_arm64=$(digest linux-arm64)
+          sha_linux_x86_64=$(digest linux-x86_64)
+          class=$(printf '%s' "$HOMEBREW_FORMULA_NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')
+          base_url="${RELEASE_BASE_URL:-$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG}"
+          out="$RUNNER_TEMP/homebrew/$HOMEBREW_FORMULA_NAME.rb"
+          mkdir -p "$RUNNER_TEMP/homebrew"
+
+          subst=(
+            -e "s|<ToolClass>|$class|g"
+            -e "s|<tool>|$TOOL_NAME|g"
+            -e "s|<version>|$RELEASE_VERSION|g"
+            -e "s|<description>|$HOMEBREW_DESCRIPTION|g"
+            -e "s|<homepage_url>|$HOMEPAGE_URL|g"
+            -e "s|<release_base_url>|$base_url|g"
+            -e "s|<sha256_darwin_arm64>|$sha_darwin_arm64|g"
+            -e "s|<sha256_darwin_x86_64>|$sha_darwin_x86_64|g"
+            -e "s|<sha256_linux_arm64>|$sha_linux_arm64|g"
+            -e "s|<sha256_linux_x86_64>|$sha_linux_x86_64|g"
+          )
+          if [ -n "$LICENSE_SPDX" ]; then
+            subst+=(-e "s|<license_spdx>|$LICENSE_SPDX|g")
+          else
+            subst+=(-e '/<license_spdx>/d')
+          fi
+          {
+            echo "# DRAFT formula rendered by Template B (family templates at $TEMPLATES_SOURCE_COMMIT)."
+            echo "# Intended tap: plectarium/tap. The name is not reserved (DEC-0008 FQ-004) and nothing was published."
+            if [ -z "$LICENSE_SPDX" ]; then
+              echo "# No license stanza: the owner supplied no SPDX identifier (DEC-0009 FQ-012)."
+            fi
+            # One depends_on line per optional external tool; the block and its
+            # comment disappear when there is none. The archive itself is never
+            # stripped of a tool it needs.
+            sed -e '/^# >>> template notes/,/^# <<< template notes/d' "$TEMPLATES_DIR/homebrew-formula-python.rb.tmpl" |
+              awk -v formulae="$optional_tools" '
+                /<native_formula>/ {
+                  count = split(formulae, formula, " ")
+                  if (count == 0) { held = ""; skip_blank = 1; next }
+                  if (held != "") { print held; held = "" }
+                  for (i = 1; i <= count; i++) { line = $0; sub(/<native_formula>/, formula[i], line); print line }
+                  next
+                }
+                skip_blank && /^$/ { skip_blank = 0; next }
+                { skip_blank = 0 }
+                held != "" { print held; held = "" }
+                /^  # Optional external tools/ { held = $0; next }
+                { print }
+                END { if (held != "") print held }' |
+              sed "${subst[@]}"
+          } >"$out"
+          if grep -n -E '<[A-Za-z_][A-Za-z0-9_]*>' "$out"; then fail "unresolved placeholder in the rendered formula"; fi
+          ruby -c "$out"
+
+      - name: Upload the draft formula
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew-formula-draft
+          path: ${{ runner.temp }}/homebrew/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 8. OCI image per Linux platform, built from the verified archive only: no
+  #    pip, no package manager and no download. This job builds and exercises
+  #    the image and holds no secret. Pushing is a separate job that waits for
+  #    the signing hook.
+  # ---------------------------------------------------------------------------
+  oci-image:
+    name: OCI image (${{ matrix.platform }})
+    needs: [plan, collect, sign]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.oci_image_ref != ''
+          && needs.collect.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.oci_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    outputs:
+      image_linux_x86_64: ${{ steps.build.outputs.image_linux_x86_64 }}
+      image_linux_arm64: ${{ steps.build.outputs.image_linux_arm64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      OCI_ARCH: ${{ matrix.oci_arch }}
+      SOURCE_DATE_EPOCH: ${{ needs.plan.outputs.source_date_epoch }}
+      ARCHIVES_SHA256_DIGEST: ${{ needs.collect.outputs.archives_sha256 }}
+    steps:
+      - name: Check out the capability repository (for the pinned templates)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the verified release set by its exact artifact name
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Build from the verified release archive with no network, then exercise the image
+        id: build
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template B image::$*"; exit 1; }
+          context="$RUNNER_TEMP/oci-context"
+          out="$RUNNER_TEMP/oci-out"
+          mkdir -p "$context" "$out"
+
+          # The image is built from exactly one archive: the one ARCHIVES.sha256
+          # records for this platform, in the set the collection job fixed.
+          archive="$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          sums="$RUNNER_TEMP/release-archives/ARCHIVES.sha256"
+          [ "$(sha256sum <"$sums" | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the collection job fixed"
+          want=$(awk -v name="$archive" '
+            substr($0, 65, 2) == "  " && substr($0, 67) == name { digest = substr($0, 1, 64); n++ }
+            END { if (n != 1) exit 1; print digest }' "$sums") || fail "ARCHIVES.sha256 does not hold exactly one record for $archive"
+          [ "$(sha256sum <"$RUNNER_TEMP/release-archives/$archive" | cut -c1-64)" = "$want" ] || fail "$archive does not match ARCHIVES.sha256"
+
+          cp "$RUNNER_TEMP/release-archives/$archive" "$context/release-archive.tar.gz"
+          cp "$sums" "$context/ARCHIVES.sha256"
+          cp "$TEMPLATES_DIR/verify-release-archive.sh" "$context/verify-release-archive.sh"
+          sed -e '/^# >>> template notes/,/^# <<< template notes/d' "$TEMPLATES_DIR/Containerfile.python.tmpl" |
+            sed -e "s|<tool>|$TOOL_NAME|g" -e "s|<verify_base_ref>|$OCI_VERIFY_BASE|g" -e "s|<runtime_base_ref>|$OCI_RUNTIME_BASE|g" >"$context/Containerfile"
+          if grep -n -E '<[A-Za-z_][A-Za-z0-9_]*>' "$context/Containerfile"; then fail "unresolved placeholder in the rendered Containerfile"; fi
+
+          image="local/$TOOL_NAME:$RELEASE_VERSION-$PLATFORM"
+          docker build --network=none --platform "linux/$OCI_ARCH" --file "$context/Containerfile" \
+            --build-arg "VERSION=$RELEASE_VERSION" \
+            --build-arg "PLATFORM=$PLATFORM" \
+            --build-arg "ARCHIVE_SHA256=$want" \
+            --build-arg "REVISION=$GITHUB_SHA" \
+            --build-arg "CREATED=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg "SOURCE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --build-arg "LICENSES=$LICENSE_SPDX" \
+            --tag "$image" "$context"
+
+          # Run posture: numeric non-root user, read-only root, no network, no
+          # capability, no privilege gain, and no set-id file left in the image.
+          # This is an image smoke test; the archive itself was qualified by the
+          # verification legs.
+          [ "$(docker image inspect "$image" | jq -r '.[0].Config.User')" = "65532:65532" ] || fail "image does not run as 65532:65532"
+          run=(docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp)
+          [ "$("${run[@]}" "$image" --version)" = "$TOOL_NAME $RELEASE_VERSION" ] || fail "image --version does not print '$TOOL_NAME $RELEASE_VERSION'"
+          "${run[@]}" "$image" doctor --json | jq -e '.status == "ok" and .offline == true' >/dev/null || fail "image doctor --json is not ok and offline"
+          "${run[@]}" "$image" discover --json | jq -e 'type == "object"' >/dev/null || fail "image discover --json is not a JSON object"
+          setid=$("${run[@]}" --entrypoint /bin/sh "$image" -c 'find / -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null | sed -e 5q')
+          [ -z "$setid" ] || fail "image still holds set-id files: $setid"
+
+          saved="$out/$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.docker-image.tar.gz"
+          docker save "$image" | gzip -n >"$saved"
+          image_id=$(docker image inspect "$image" | jq -r '.[0].Id')
+          id='^sha256:[0-9a-f]{64}$'
+          [[ "$image_id" =~ $id ]] || fail "could not read the image id"
+          printf 'image_%s={"image_id":"%s","tar_sha256":"%s"}\n' "${PLATFORM//-/_}" "$image_id" "$(sha256sum <"$saved" | cut -c1-64)" >>"$GITHUB_OUTPUT"
+
+      - name: Upload the image artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oci-image-${{ matrix.platform }}
+          path: ${{ runner.temp }}/oci-out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: ${{ inputs.artifact_retention_days }}
+
+  # ---------------------------------------------------------------------------
+  # 9. Push each image. Owner-authorized only, for an allowlisted release
+  #    event, after the release gate, and never before the signing hook has
+  #    succeeded when sign_archive is true.
+  # ---------------------------------------------------------------------------
+  oci-push:
+    name: Push the OCI image (${{ matrix.platform }}; owner-authorized only)
+    needs: [plan, collect, release-gate, sign, oci-image]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.push_oci_image && inputs.oci_image_ref != ''
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
+          && needs.plan.result == 'success'
+          && needs.collect.result == 'success'
+          && needs.release-gate.result == 'success'
+          && needs.oci-image.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.oci_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    outputs:
+      pushed_linux_x86_64: ${{ steps.push.outputs.pushed_linux_x86_64 }}
+      pushed_linux_arm64: ${{ steps.push.outputs.pushed_linux_arm64 }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      IMAGE_RECORDS: ${{ toJSON(needs.oci-image.outputs) }}
+      SIGN_RESULT: ${{ needs.sign.result }}
+    steps:
+      - name: Download this platform's image artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oci-image-${{ matrix.platform }}
+          path: ${{ runner.temp }}/oci-image
+
+      - name: Load the exercised image and push it
+        id: push
+        env:
+          OCI_REGISTRY_TOKEN: ${{ secrets.oci_registry_token }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template B image push::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never push"
+          # Signing comes first: with sign_archive the hook must have succeeded.
+          if [ "$SIGN_ARCHIVE" = true ]; then
+            [ "$SIGN_RESULT" = success ] || fail "sign_archive is true, but the signing hook did not succeed; nothing is pushed"
+          else
+            [ "$SIGN_RESULT" = skipped ] || fail "unexpected state of the signing job: $SIGN_RESULT"
+          fi
+          [ -n "${OCI_REGISTRY_TOKEN:-}" ] || fail "push_oci_image needs the oci_registry_token secret"
+
+          # Exactly the image that the build job exercised: one file, with the
+          # recorded digest, loading to the recorded image id.
+          saved="$RUNNER_TEMP/oci-image/$TOOL_NAME-$RELEASE_VERSION-$PLATFORM.docker-image.tar.gz"
+          [ "$(find "$RUNNER_TEMP/oci-image" -mindepth 1 | wc -l)" -eq 1 ] && [ -f "$saved" ] && [ ! -L "$saved" ] ||
+            fail "artifact oci-image-$PLATFORM must hold exactly one regular file"
+          record=$(jq -r --arg key "image_${PLATFORM//-/_}" '.[$key] // ""' <<<"$IMAGE_RECORDS")
+          [ -n "$record" ] || fail "the image build recorded nothing for $PLATFORM"
+          want_tar=$(jq -r '.tar_sha256' <<<"$record")
+          want_id=$(jq -r '.image_id' <<<"$record")
+          [ "$(sha256sum <"$saved" | cut -c1-64)" = "$want_tar" ] || fail "the image artifact is not the file the build job recorded"
+          local_ref="local/$TOOL_NAME:$RELEASE_VERSION-$PLATFORM"
+          gzip -dc "$saved" | docker load
+          [ "$(docker image inspect "$local_ref" | jq -r '.[0].Id')" = "$want_id" ] || fail "the loaded image is not the image the build job exercised"
+
+          registry="${OCI_IMAGE_REF%%/*}"
+          target="$OCI_IMAGE_REF:$RELEASE_VERSION-$PLATFORM"
+          printf '%s' "$OCI_REGISTRY_TOKEN" | docker login "$registry" --username "$OCI_REGISTRY_USERNAME" --password-stdin
+          docker tag "$local_ref" "$target"
+          docker push "$target"
+          digest=$(docker buildx imagetools inspect "$target" | awk '$1 == "Digest:" { print $2; exit }')
+          docker logout "$registry"
+          pattern='^sha256:[0-9a-f]{64}$'
+          [[ "$digest" =~ $pattern ]] || fail "could not read the pushed image digest"
+          echo "pushed_${PLATFORM//-/_}=$OCI_IMAGE_REF@$digest" >>"$GITHUB_OUTPUT"
+          echo "Pushed $OCI_IMAGE_REF@$digest" >>"$GITHUB_STEP_SUMMARY"
+
+  oci-index:
+    name: Publish the multi-platform image index (owner-authorized only)
+    needs: [plan, release-gate, sign, oci-push]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.push_oci_image && inputs.oci_image_ref != ''
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
+          && needs.plan.result == 'success'
+          && needs.release-gate.result == 'success'
+          && needs.oci-push.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 10
+    env:
+      OCI_MATRIX: ${{ needs.plan.outputs.oci_matrix }}
+      PUSHED: ${{ toJSON(needs.oci-push.outputs) }}
+    steps:
+      - name: Create the index from the pushed digests and record its digest
+        env:
+          OCI_REGISTRY_TOKEN: ${{ secrets.oci_registry_token }}
+        run: |
+          set -euo pipefail
+          set -f
+          fail() { echo "::error title=Template B image index::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never push"
+          [ -n "${OCI_REGISTRY_TOKEN:-}" ] || fail "push_oci_image needs the oci_registry_token secret"
+
+          # One digest reference per planned Linux platform, taken from that
+          # platform's own push output and from nowhere else.
+          reference="^${OCI_IMAGE_REF//./[.]}@sha256:[0-9a-f]{64}\$"
+          pushed=()
+          while IFS= read -r platform; do
+            ref=$(jq -r --arg key "pushed_${platform//-/_}" '.[$key] // ""' <<<"$PUSHED")
+            [[ "$ref" =~ $reference ]] || fail "no pushed image digest was recorded for $platform"
+            pushed+=("$ref")
+          done < <(jq -r '.[].platform' <<<"$OCI_MATRIX")
+          [ "${#pushed[@]}" -gt 0 ] || fail "no pushed image reference found"
+
+          registry="${OCI_IMAGE_REF%%/*}"
+          printf '%s' "$OCI_REGISTRY_TOKEN" | docker login "$registry" --username "$OCI_REGISTRY_USERNAME" --password-stdin
+          docker buildx imagetools create --tag "$OCI_IMAGE_REF:$RELEASE_VERSION" "${pushed[@]}"
+          digest=$(docker buildx imagetools inspect "$OCI_IMAGE_REF:$RELEASE_VERSION" | awk '$1 == "Digest:" { print $2; exit }')
+          docker logout "$registry"
+          pattern='^sha256:[0-9a-f]{64}$'
+          [[ "$digest" =~ $pattern ]] || fail "could not read the index digest"
+          {
+            echo "### OCI image"
+            echo "Reference it by digest: \`$OCI_IMAGE_REF@$digest\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 10. GitHub release. Runs only when the owner enabled it, only for an
+  #     allowlisted release event, only with the owner's own token, and only
+  #     when the remote tag still points at the built commit.
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish the release (owner-authorized only)
+    needs: [plan, collect, release-gate, sign]
+    if: >-
+      ${{ !failure() && !cancelled()
+          && inputs.publish_release
+          && github.event.pull_request == null
+          && (github.event_name == 'workflow_dispatch'
+              || github.event_name == 'release'
+              || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
+          && needs.plan.result == 'success'
+          && needs.collect.result == 'success'
+          && needs.release-gate.result == 'success'
+          && (needs.sign.result == 'success' || (!inputs.sign_archive && needs.sign.result == 'skipped')) }}
+    runs-on: ${{ inputs.runner_linux_x86_64 }}
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+      SOURCE_COMMIT: ${{ needs.plan.outputs.source_commit }}
+      ARCHIVES_SHA256_DIGEST: ${{ needs.collect.outputs.archives_sha256 }}
+      SIGN_RESULT: ${{ needs.sign.result }}
+    steps:
+      - name: Download the verified release set by its exact artifact name
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+
+      - name: Download the signatures
+        if: ${{ inputs.sign_archive }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-signatures
+          path: ${{ runner.temp }}/release-signatures
+
+      - name: Create the release under the existing tag
+        env:
+          GH_TOKEN: ${{ secrets.release_token }}
+        run: |
+          set -euo pipefail
+          set -f
+          export LC_ALL=C
+          fail() { echo "::error title=Template B publication::$*"; exit 1; }
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:* | release:* | push:refs/tags/*) ;;
+            *) fail "event '$GITHUB_EVENT_NAME' on '$GITHUB_REF' is not on the release-event allowlist" ;;
+          esac
+          [ "$IS_PULL_REQUEST" = false ] || fail "pull request runs never publish"
+          [ -n "${GH_TOKEN:-}" ] || fail "publish_release needs the release_token secret. This template never raises GITHUB_TOKEN above contents: read."
+          [ "$GITHUB_SHA" = "$SOURCE_COMMIT" ] || fail "the event commit $GITHUB_SHA is not the planned commit $SOURCE_COMMIT"
+
+          # The downloaded files must be exactly the set that `collect` built
+          # from the verification receipts.
+          cd "$RUNNER_TEMP/release-archives"
+          [ "$(sha256sum <ARCHIVES.sha256 | cut -c1-64)" = "$ARCHIVES_SHA256_DIGEST" ] || fail "ARCHIVES.sha256 is not the file the collection job fixed"
+          sha256sum --check --strict --quiet ARCHIVES.sha256 || fail "an archive differs from ARCHIVES.sha256"
+          [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || fail "the release set holds something that is not a regular file"
+          cmp -s <({ cut -c67- ARCHIVES.sha256; echo ARCHIVES.sha256; } | sort) <(find . -mindepth 1 -type f -print | sed -e 's|^\./||' | sort) ||
+            fail "the release set holds a file beyond the verified archives and ARCHIVES.sha256"
+          assets=()
+          while IFS= read -r archive; do assets+=("./$archive"); done < <(cut -c67- ARCHIVES.sha256)
+          assets+=(./ARCHIVES.sha256)
+
+          # Signatures: present exactly when signing was requested, and bound to
+          # this repository, tool, version, commit and ARCHIVES.sha256.
+          signatures="$RUNNER_TEMP/release-signatures"
+          if [ "$SIGN_ARCHIVE" = true ]; then
+            [ "$SIGN_RESULT" = success ] || fail "sign_archive is true, but the signing hook did not succeed; nothing is published"
+            [ -d "$signatures" ] && [ ! -L "$signatures" ] || fail "the signatures artifact is missing"
+            [ -z "$(find "$signatures" -mindepth 1 ! -type f -print -quit)" ] || fail "the signatures artifact may hold regular files only"
+            {
+              echo "schema=plectarium-release-identity.v1"
+              echo "repository=$GITHUB_REPOSITORY"
+              echo "tool=$TOOL_NAME"
+              echo "version=$RELEASE_VERSION"
+              echo "commit=$SOURCE_COMMIT"
+              echo "archives_sha256=$ARCHIVES_SHA256_DIGEST"
+            } >"$RUNNER_TEMP/release-identity.expected"
+            cmp -s "$signatures/RELEASE-IDENTITY.txt" "$RUNNER_TEMP/release-identity.expected" ||
+              fail "the signed release identity is not this repository, tool, version, commit and ARCHIVES.sha256"
+            plain='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
+            count=0
+            while IFS= read -r -d '' file; do
+              name=${file##*/}
+              [[ "$name" =~ $plain ]] || fail "a signature file has an unsafe name"
+              [ ! -e "./$name" ] || fail "signature file '$name' has the name of a release file"
+              assets+=("$file")
+              if [ "$name" != RELEASE-IDENTITY.txt ] && [ -s "$file" ]; then count=$((count + 1)); fi
+            done < <(find "$signatures" -mindepth 1 -type f -print0 | sort -z)
+            [ "$count" -gt 0 ] || fail "the signatures artifact holds no non-empty signature or attestation file"
+          else
+            [ "$SIGN_RESULT" = skipped ] || fail "unexpected state of the signing job: $SIGN_RESULT"
+            [ ! -e "$signatures" ] || fail "a signatures directory exists although signing was not requested"
+          fi
+
+          # Tag-commit equality, read from the remote immediately before the
+          # release is created. An annotated tag is listed twice; its ^{} line
+          # is the commit it finally points at.
+          remote_tag_commit() {
+            local listing peeled direct
+            listing=$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+              git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$1" "refs/tags/$1^{}") || return 1
+            peeled=$(awk -v ref="refs/tags/$1^{}" '$2 == ref { print $1 }' <<<"$listing")
+            direct=$(awk -v ref="refs/tags/$1" '$2 == ref { print $1 }' <<<"$listing")
+            printf '%s' "${peeled:-$direct}"
+          }
+          remote=$(remote_tag_commit "$RELEASE_TAG") || fail "could not read tag '$RELEASE_TAG' from the remote"
+          [ -n "$remote" ] || fail "tag '$RELEASE_TAG' does not exist on the remote; this workflow creates no tag"
+          [ "$remote" = "$GITHUB_SHA" ] || fail "remote tag '$RELEASE_TAG' points at commit $remote, but this run built and verified $GITHUB_SHA. Nothing was published."
+
+          flags=(--verify-tag --title "$TOOL_NAME $RELEASE_VERSION")
+          flags+=(--notes "Release archives for $TOOL_NAME $RELEASE_VERSION, built from commit $GITHUB_SHA. ARCHIVES.sha256 lists the SHA-256 of each archive; each archive carries a complete SHA256SUMS inventory and its THIRD_PARTY_NOTICES.")
+          if [ "$RELEASE_DRAFT" = true ]; then flags+=(--draft); fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" "${assets[@]}"
+
+          # The tag must not have moved while the release was being created.
+          after=$(remote_tag_commit "$RELEASE_TAG") || fail "the release was created, but tag '$RELEASE_TAG' could not be read back. Check the release before anyone uses it."
+          [ "$after" = "$GITHUB_SHA" ] || fail "the release was created, but tag '$RELEASE_TAG' now points at ${after:-nothing} instead of $GITHUB_SHA. Withdraw the release."

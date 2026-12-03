@@ -19,28 +19,30 @@
     "DEC-0011",
     "DEC-0012",
     "DEC-0013",
-    "DEC-0014"
+    "DEC-0014",
+    "DEC-0015"
   ],
   "fresh_evidence": [
     "EVD-0025",
     "EVD-0026",
     "EVD-0027",
     "EVD-0028",
-    "EVD-0029"
+    "EVD-0029",
+    "EVD-0030"
   ],
   "blocked_by": [],
   "pending_gates": [
     "exact_protocol_and_runtime_qualification_remain_separate_from_completed_design_verification"
   ],
-  "next_action": "Use DEC-0011 for specialist vocabulary and DEC-0013 and BOZZETTA_IDENTITY.md for discovery of Bozzetta and its representative clay bot Bozi. Formal admission requires a separate family decision. Independent architecture verification is complete. Scope the next owner task through docs/architecture/2026-09-26/verification/follow-up.md (suite) or verification/README.md (family); retain all implementation, contract, pilot and external-owner gates. Use docs/development/reuse-and-boundary-guidelines.md for reuse proposals under local DEC-0010; affected-owner and family contract/extraction gates remain unchanged. Use docs/development/interface-language-and-packaging-guidelines.md under local DEC-0014 for CLI, language and packaging defaults; capability owners decide tier, interface and migration.",
+  "next_action": "Use DEC-0011 for specialist vocabulary and DEC-0013 and BOZZETTA_IDENTITY.md for discovery of Bozzetta and its representative clay bot Bozi. Formal admission requires a separate family decision. Independent architecture verification is complete. Scope the next owner task through docs/architecture/2026-09-26/verification/follow-up.md (suite) or verification/README.md (family); retain all implementation, contract, pilot and external-owner gates. Use docs/development/reuse-and-boundary-guidelines.md for reuse proposals under local DEC-0010; affected-owner and family contract/extraction gates remain unchanged. Use docs/development/interface-language-and-packaging-guidelines.md under local DEC-0014 for CLI, language and packaging defaults and docs/development/packaging-and-release/README.md under local DEC-0015 for vendored release templates, the uniform archive/CLI contract and optional offline license verifier conformance vectors; capability owners decide tier, interface, adoption and release readiness.",
   "external_effects_authorized": false,
   "external_effect_scope": "No external mutation; user-authorized public primary-source research reads only.",
-  "external_effects_observed": "Public primary-source reads; local documentation/successor and disposable suite-owned experiments. No upgrades, services, commits, publication, deployment or production effects. TASK-0017: local documentation/navigation and designated integrity refresh only; no external effect. TASK-0020: local documentation, work records, navigation and designated integrity refresh only; no external effect.",
+  "external_effects_observed": "Public primary-source reads; local documentation/successor and disposable suite-owned experiments. No upgrades, services, commits, publication, deployment or production effects. TASK-0017: local documentation/navigation and designated integrity refresh only; no external effect. TASK-0020: local documentation, work records, navigation and designated integrity refresh only; no external effect. TASK-0021: local documentation, vendored release templates, public verifier test fixtures, work records, navigation and designated integrity refresh only; no external effect.",
   "limitations": [
     "Design corrections adopted and independently rechecked; implementation and qualification are not established.",
     "Schema bytes, immutable pins and product code preserved.",
     "Unresolved owner/pilot/evidence work has a concrete prioritized handoff.",
     "October 6 reuse guidance is local family engineering adoption; specific pilots/extractions and independent-owner contracts are not adopted.",
-    "December 3 interface, language and packaging guidance is local family engineering adoption; owner-repository migrations, release templates, verifier specification, signing roots, public names and licensing remain separate gated work."
+    "December 3 interface, language and packaging guidance (DEC-0014) and Phase 3 release templates, archive/CLI contract and offline license verifier spec/vectors (DEC-0015) are local family engineering adoptions; hosted GitHub Actions runs, Windows Python native launcher, real compilers/signing/publishing, public names, legal licensing and owner-repository migrations remain separate gated work."
   ]
 }
