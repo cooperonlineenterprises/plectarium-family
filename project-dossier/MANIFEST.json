@@ -5,7 +5,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/START_HERE.md",
-      "sha256": "1336d61ff9f0bccb7d021764a9aecf41a1adb74f316d321578af6cc3a5e38437"
+      "sha256": "e106e2f0d4fd72722c9bdbdd008d4d4ecd665a2722ff00dacf2eb316e2b9c61d"
     },
     {
       "layer": "agent_harness",
@@ -136,6 +136,11 @@
       "layer": "agent_harness",
       "path": ".agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md",
       "sha256": "934e177ac0361599cc9258b7e6c21ef737ab05fd19e4b0d6100055a91501aa0f"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/decisions/DEC-0016-post-quantum-cryptography-transition.md",
+      "sha256": "3163c7069f8128cdd022bfa61a90c5557827184bacd721efe26b98119e9ee415"
     },
     {
       "layer": "agent_harness",
@@ -301,6 +306,11 @@
       "layer": "agent_harness",
       "path": ".agent/evidence/EVD-0030-release-templates-and-offline-license-verifier.md",
       "sha256": "108474956208caf53b1b21f6247d74f072f41fec384d427ffb7b55370be07e9c"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/evidence/EVD-0031-post-quantum-cryptography-transition.md",
+      "sha256": "379f0e801be4117269b39d8a615ef3413914c7b0c1c7b09ebdd587ddbe1dc2c6"
     },
     {
       "layer": "agent_harness",
@@ -475,7 +485,7 @@
     {
       "layer": "agent_harness",
       "path": ".agent/state/current.json",
-      "sha256": "6b32e6818825483f26b81ead024de78ec4ce72785e3b915e472adc2f1efa6555"
+      "sha256": "05360b7c11b124af2f3c193b3f29223401082144c2a22615392fa7774e779c65"
     },
     {
       "layer": "agent_harness",
@@ -586,6 +596,11 @@
       "layer": "agent_harness",
       "path": ".agent/tasks/TASK-0021-release-templates-and-offline-license-verifier.md",
       "sha256": "f9bc84176368c35630fa2ee318095b7779655bec2951bc047e74b49fb9983e58"
+    },
+    {
+      "layer": "agent_harness",
+      "path": ".agent/tasks/TASK-0022-post-quantum-cryptography-transition.md",
+      "sha256": "04706ee50e1909c3c65e719cc3c3fd443cec6600129860c280a5de4a64922b4a"
     },
     {
       "layer": "agent_harness",
@@ -700,7 +715,7 @@
     {
       "layer": "agent_harness",
       "path": "AGENTS.md",
-      "sha256": "832f7f5a9134bb459359b8da05c851b7e47194338d9baa26884b6fde7d51064b"
+      "sha256": "4222d20d34a0f90cd1283bdea1e702b2dd81b539fa824b71b8d193c851d6a2da"
     },
     {
       "layer": "project_source",
@@ -720,7 +735,7 @@
     {
       "layer": "project_source",
       "path": "README.md",
-      "sha256": "3be336416174d39e544996ee597e44675a8f508d5fbc25ee7d3de924c5eba03d"
+      "sha256": "e31e32fa33f30cd882246a3ed1daacb7f09c05fa527afb5e0e512049d499ffd4"
     },
     {
       "layer": "project_source",
@@ -760,12 +775,12 @@
     {
       "layer": "project_source",
       "path": "docs/development/interface-language-and-packaging-guidelines.md",
-      "sha256": "e49f9bd32c6a36251478ee955a56f855fbb7f9fc37a846d65fa002f17dd36689"
+      "sha256": "9987d25d83a51067070e714d97fe03aefd377e030923874364f80c084d94016c"
     },
     {
       "layer": "project_source",
       "path": "docs/development/packaging-and-release/README.md",
-      "sha256": "bd983bd6a170f8d1cac440fbafbff95dd3f48153fbf1275d9e4bdf01ab55d449"
+      "sha256": "1a89b8dda0cf6f2df09502263a31446627271b0b1b1e12e1f02730feb87d4591"
     },
     {
       "layer": "project_source",
@@ -775,7 +790,7 @@
     {
       "layer": "project_source",
       "path": "docs/development/packaging-and-release/license-verifier-vectors/README.md",
-      "sha256": "660feb71e4fdf1da76e46d8b19663a803e7449711a83d16de76ea2cd158a5be6"
+      "sha256": "81a5542e3b8f2dd315b84ecd49fe9640398e71b5af03df55a8bcc46d0e6caad5"
     },
     {
       "layer": "project_source",
@@ -784,13 +799,23 @@
     },
     {
       "layer": "project_source",
+      "path": "docs/development/packaging-and-release/license-verifier-vectors/vectors.v2.json",
+      "sha256": "3601ab4db58ecbe460cb601b7aa02137cf6d3ca757babb3be313176ac501d7a3"
+    },
+    {
+      "layer": "project_source",
       "path": "docs/development/packaging-and-release/license-verifier-vectors/verify_vectors.py",
       "sha256": "2b62f2aaf243c5ff46c04a8e231b3244b260d43c9bba0d5fd6fe0b376e3c3e99"
     },
     {
       "layer": "project_source",
+      "path": "docs/development/packaging-and-release/license-verifier-vectors/verify_vectors_v2.py",
+      "sha256": "7e1d4ff9476399d4d98ff6f74654a414f657a37ddbde69293cf53d5b76321a8a"
+    },
+    {
+      "layer": "project_source",
       "path": "docs/development/packaging-and-release/offline-license-verifier-spec.md",
-      "sha256": "d07e9934b6c648a65b0a1bf605e2f10aeba282d633b0248dd846752d7d5e3f59"
+      "sha256": "f3a2736133567928be2a4b0265e5e0497fb05e97316f645d0fe98ba832868710"
     },
     {
       "layer": "project_source",
@@ -815,12 +840,12 @@
     {
       "layer": "project_source",
       "path": "docs/development/packaging-and-release/templates/template-a-compiled-release.yml",
-      "sha256": "d30a49312a2e3df659f443d812d4157b1bb7c3056d4fceefb4e3ed49045f04f4"
+      "sha256": "6653139824fa1e663b23a65ac2a373381b82aefa1e9b643089f9512d46025280"
     },
     {
       "layer": "project_source",
       "path": "docs/development/packaging-and-release/templates/template-b-python-bundle-release.yml",
-      "sha256": "cfc99c91aa4e1502d9ac523801586a8f93c191c52bd160ce56d47e433f5cacf0"
+      "sha256": "2e1e7c37c13a45035e6b3f977b482929c1f55df45760333583e56598fa3e3d69"
     },
     {
       "layer": "project_source",
@@ -2418,10 +2443,10 @@
       "sha256": "fd086fa07afff94324026e9dfb33bd512b08947e912435944c5a5305b6d0a521"
     }
   ],
-  "generated_on": "2026-12-03T20:11:23.532887+00:00",
-  "generation_id": "4ea942c01f18a98511a18f421806b7bc",
+  "generated_on": "2026-12-03T21:31:39.666325+00:00",
+  "generation_id": "79dd71c07e3cad20a85b792216cfaffd",
   "harness_kernel_version": "1.0.0",
   "profile": "high-assurance",
   "schema_version": "project-dossier.manifest.v1",
-  "source_fingerprint": "2a5c90f31bbbbb5b1f97ca837f2aa2a2434658b3c0dc5e72454fb3f63695420f"
+  "source_fingerprint": "67c1c69a41092b6a53d18203e24bddb02292cee6692e67775a4117c8d2fc8fc8"
 }

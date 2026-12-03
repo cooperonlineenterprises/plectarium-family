@@ -15,12 +15,12 @@
     "python": "3.14.0"
   },
   "freshness_rule": "Invalid when any non-excluded repository source byte or path changes.",
-  "generated_at": "2026-12-03T20:11:23.532887+00:00",
-  "generation_id": "4ea942c01f18a98511a18f421806b7bc",
+  "generated_at": "2026-12-03T21:31:39.666325+00:00",
+  "generation_id": "79dd71c07e3cad20a85b792216cfaffd",
   "git_scope": {
     "available": true,
     "ignored": 0,
-    "tracked_modified": 5,
+    "tracked_modified": 10,
     "untracked": 5
   },
   "limitations": [
@@ -30,7 +30,7 @@
   ],
   "result": "PASS",
   "schema_version": "harness.validation-report.v1",
-  "source_fingerprint": "2a5c90f31bbbbb5b1f97ca837f2aa2a2434658b3c0dc5e72454fb3f63695420f",
+  "source_fingerprint": "67c1c69a41092b6a53d18203e24bddb02292cee6692e67775a4117c8d2fc8fc8",
   "task_and_decision_links": [],
   "validator_version": "1.0.0"
 }

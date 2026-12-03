@@ -33,9 +33,11 @@ or provenance requirements.
    This local family engineering guidance grants no new authority over packet
    contracts or independent owners' decisions.
 10. For shared release workflow templates, the uniform archive/CLI contract, and
-    the optional offline Ed25519 license verifier specification and public
-    conformance vectors, consult the [packaging and release index](docs/development/packaging-and-release/README.md)
-    under [DEC-0015](.agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md).
+    the optional post-quantum `ML-DSA-87` (NIST FIPS 204 / CNSA 2.0) offline
+    license verifier specification and public conformance vectors, consult the
+    [packaging and release index](docs/development/packaging-and-release/README.md)
+    under [DEC-0015](.agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md)
+    and [DEC-0016](.agent/decisions/DEC-0016-post-quantum-cryptography-transition.md).
     These are local family engineering templates and specifications; they grant
     no publication, signing, naming, or licensing authority and keep
     `standalone-capability-family-packet-v1/docs/future-shared-sdk-policy.md`

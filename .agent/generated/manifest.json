@@ -1,7 +1,7 @@
 {
   "authority": "generated_non_authoritative_point_in_time",
-  "generated_at": "2026-12-03T20:11:23.532887+00:00",
-  "generation_id": "4ea942c01f18a98511a18f421806b7bc",
+  "generated_at": "2026-12-03T21:31:39.666325+00:00",
+  "generation_id": "79dd71c07e3cad20a85b792216cfaffd",
   "generator_version": "1.0.0",
   "limitations": [
     "Fingerprint proves declared byte identity, not correctness or authority.",
@@ -35,6 +35,7 @@
     ".agent/decisions/DEC-0013-bozzetta-and-bozi.md",
     ".agent/decisions/DEC-0014-cli-first-language-tiers-and-packaging.md",
     ".agent/decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md",
+    ".agent/decisions/DEC-0016-post-quantum-cryptography-transition.md",
     ".agent/decisions/README.md",
     ".agent/events/README.md",
     ".agent/events/events.jsonl",
@@ -68,6 +69,7 @@
     ".agent/evidence/EVD-0028-bozzetta-and-bozi.md",
     ".agent/evidence/EVD-0029-cli-first-language-tiers-and-packaging.md",
     ".agent/evidence/EVD-0030-release-templates-and-offline-license-verifier.md",
+    ".agent/evidence/EVD-0031-post-quantum-cryptography-transition.md",
     ".agent/evidence/README.md",
     ".agent/extensions/README.md",
     ".agent/extensions/registry.json",
@@ -125,6 +127,7 @@
     ".agent/tasks/TASK-0019-bozzetta-and-bozi.md",
     ".agent/tasks/TASK-0020-cli-first-language-tiers-and-packaging.md",
     ".agent/tasks/TASK-0021-release-templates-and-offline-license-verifier.md",
+    ".agent/tasks/TASK-0022-post-quantum-cryptography-transition.md",
     ".agent/templates/artifact.json",
     ".agent/templates/checkpoint.md",
     ".agent/templates/decision.md",
@@ -164,7 +167,9 @@
     "docs/development/packaging-and-release/archive-and-cli-contract.md",
     "docs/development/packaging-and-release/license-verifier-vectors/README.md",
     "docs/development/packaging-and-release/license-verifier-vectors/vectors.v1.json",
+    "docs/development/packaging-and-release/license-verifier-vectors/vectors.v2.json",
     "docs/development/packaging-and-release/license-verifier-vectors/verify_vectors.py",
+    "docs/development/packaging-and-release/license-verifier-vectors/verify_vectors_v2.py",
     "docs/development/packaging-and-release/offline-license-verifier-spec.md",
     "docs/development/packaging-and-release/templates/Containerfile.compiled.tmpl",
     "docs/development/packaging-and-release/templates/Containerfile.python.tmpl",
@@ -493,5 +498,5 @@
     "standalone-capability-family-packet-v1/spec/terminology.md"
   ],
   "schema_version": "harness.generated-manifest.v1",
-  "source_fingerprint": "2a5c90f31bbbbb5b1f97ca837f2aa2a2434658b3c0dc5e72454fb3f63695420f"
+  "source_fingerprint": "67c1c69a41092b6a53d18203e24bddb02292cee6692e67775a4117c8d2fc8fc8"
 }

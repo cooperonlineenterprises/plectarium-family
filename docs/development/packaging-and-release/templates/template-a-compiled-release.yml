@@ -561,8 +561,8 @@ jobs:
           matches "$TOOL_NAME" '^[a-z0-9][a-z0-9._-]{0,63}$' || fail "tool_name must match [a-z0-9][a-z0-9._-]{0,63}"
           matches "$RELEASE_VERSION" '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.]+)?$' || fail "version must be MAJOR.MINOR.PATCH with an optional -prerelease"
           case "$LANGUAGE" in rust | go) ;; *) fail "language must be rust or go" ;; esac
-          matches "$TEMPLATES_SOURCE_COMMIT" '^[0-9a-f]{40}$' || fail "templates_source_commit must be a full 40-character commit SHA"
-          if matches "$TEMPLATES_SOURCE_COMMIT" '^0{40}$'; then
+          matches "$TEMPLATES_SOURCE_COMMIT" '^[0-9a-f]{40}([0-9a-f]{24})?$' || fail "templates_source_commit must be a full 40-char (SHA-1) or 64-char (SHA-256) commit SHA"
+          if matches "$TEMPLATES_SOURCE_COMMIT" '^0{40}(0{24})?$'; then
             fail "templates_source_commit is the all-zero example value; record the real family commit"
           fi
           relative bin_path "$BIN_PATH"
@@ -1843,6 +1843,7 @@ jobs:
             echo "- The owner's hook signed \`$RELEASE_TOOL $RELEASE_VERSION\` at \`$RELEASE_COMMIT_SHA\`; ARCHIVES.sha256 is \`$ARCHIVES_SHA256_DIGEST\`."
             echo "- \`sign_verify_command\` accepted the true identity and rejected both an altered commit and an altered ARCHIVES.sha256."
             echo "- Distribution authentication only; this is not capability-result trust (DEC-0009 FQ-005)."
+          echo "- Per DEC-0016 (CNSA 2.0), owner signing hooks opened under FQ-005 should target ML-DSA-87 (FIPS 204), SLH-DSA (FIPS 205), or LMS/XMSS rather than relying solely on classical ECC/RSA."
           } >>"$GITHUB_STEP_SUMMARY"
 
       - name: Upload the signatures

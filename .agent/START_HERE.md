@@ -51,9 +51,10 @@ before using status or planning claims.
   under [DEC-0014](decisions/DEC-0014-cli-first-language-tiers-and-packaging.md)
   (local family engineering guidance; grants no authority).
 - For shared release workflow templates, the uniform archive/CLI contract, and
-  the optional offline Ed25519 license verifier specification and conformance
-  vectors, consult the [packaging and release index](../docs/development/packaging-and-release/README.md)
+  the optional post-quantum (`ML-DSA-87` / FIPS 204) offline license verifier
+  specification and conformance vectors, consult the [packaging and release index](../docs/development/packaging-and-release/README.md)
   under [DEC-0015](decisions/DEC-0015-release-templates-archive-contract-and-license-verifier.md)
+  and [DEC-0016](decisions/DEC-0016-post-quantum-cryptography-transition.md)
   (local family engineering templates and specifications; grants no authority).
 - Family packet authority and change control:
   `standalone-capability-family-packet-v1/agent/`
